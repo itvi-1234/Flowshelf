@@ -1,8 +1,8 @@
 {
-  "name": "flowshelf-app",
+  "name": "shipblocks-app",
   "version": "1.0.0",
   "private": true,
-  "description": "flowshelf site: React, Vite, TypeScript, Tailwind, pre-rendered to static HTML",
+  "description": "shipblocks site: React, Vite, TypeScript, Tailwind, pre-rendered to static HTML",
   "type": "module",
   "engines": {
     "node": "^22.18.0 || ^24.0.0 || >=26.0.0"

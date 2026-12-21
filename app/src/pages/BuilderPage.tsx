@@ -17,10 +17,10 @@ export function BuilderPage() {
   return (
     <div className="fixed inset-0 z-20 flex flex-col bg-inset text-text">
       <header className="flex h-12 flex-none items-center border-b border-border bg-panel px-3.5">
-        <a className="flex items-center gap-2 text-[15px] font-semibold tracking-[-.02em] text-text no-underline" href={url('')} aria-label="flowshelf home">
+        <a className="flex items-center gap-2 text-[15px] font-semibold tracking-[-.02em] text-text no-underline" href={url('')} aria-label="shipblocks home">
           <img className="size-6 light:hidden" src={url('assets/logo-dark.svg')} alt="" width="24" height="24" />
           <img className="hidden size-6 light:block" src={url('assets/logo-light.svg')} alt="" width="24" height="24" />
-          <span className="max-[559px]:hidden">flow<span className="text-accent-text">shelf</span></span>
+          <span className="max-[559px]:hidden">ship<span className="text-accent-text">blocks</span></span>
         </a>
       </header>
       <main id="main" className="flex min-h-0 flex-1">

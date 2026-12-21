@@ -4,6 +4,7 @@ import type { Builder, CompileResult, Edge, Graph, GraphNode } from '../core/com
 import { withoutPins } from '../core/more-blocks.ts';
 import type { BuilderActions, BuilderState, BuilderStore, Selection, View } from './contract.ts';
 
+// The keys in the browser's storage keep the first name of the site, so saved blocks are not lost.
 export const STORE_KEY = 'flowshelf-builder-v1';
 // A saved graph that could not be read in full is copied here before anything replaces it.
 export const BACKUP_KEY = STORE_KEY + '-backup';

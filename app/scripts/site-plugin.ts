@@ -56,7 +56,7 @@ type EntryServer = { render: (path: string) => Rendered };
 export function sitePlugin(): Plugin {
   let config: ResolvedConfig;
   return {
-    name: 'flowshelf-site',
+    name: 'shipblocks-site',
     configResolved(c) {
       config = c;
     },

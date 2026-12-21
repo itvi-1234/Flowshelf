@@ -26,7 +26,7 @@ const lint = findActionlint();
 // actionlint also runs shellcheck on the scripts when that is installed, as on GitHub's machines.
 function lintAll(results: CompileResult[], ...options: string[]): string {
   if (!lint) return '';
-  const dir = mkdtempSync(join(tmpdir(), 'flowshelf-core-'));
+  const dir = mkdtempSync(join(tmpdir(), 'shipblocks-core-'));
   try {
     const paths: string[] = [];
     results.forEach((r, i) => {

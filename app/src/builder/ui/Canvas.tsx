@@ -12,7 +12,7 @@ import type { MenuAt } from './LineMenu.tsx';
 import { NodeCard } from './NodeCard.tsx';
 import { focusSettings } from './Fields.tsx';
 
-export const DRAG_TYPE = 'text/x-flowshelf-block';
+export const DRAG_TYPE = 'text/x-shipblocks-block';
 // What the open settings card takes: the right side of the canvas, or on a narrow screen (where it
 // is a sheet at the bottom) this part of the screen height.
 const CARD_W = 356, SHEET_H = 0.62;

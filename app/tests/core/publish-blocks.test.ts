@@ -40,7 +40,7 @@ function findActionlint(): string | null {
 const lint = findActionlint();
 function lintAll(results: CompileResult[]): string {
   if (!lint) return '';
-  const dir = mkdtempSync(join(tmpdir(), 'flowshelf-publish-'));
+  const dir = mkdtempSync(join(tmpdir(), 'shipblocks-publish-'));
   try {
     const paths: string[] = [];
     results.forEach((r, i) => {

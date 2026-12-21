@@ -29,10 +29,10 @@ export function TopBar({ onRepo, narrow }: { onRepo: () => void; narrow: boolean
   };
   return (
     <header className="btop">
-      <a className="btop__brand" href={url('')} aria-label="flowshelf home">
+      <a className="btop__brand" href={url('')} aria-label="shipblocks home">
         <img className="light:hidden" src={url('assets/logo-dark.svg')} alt="" width="24" height="24" />
         <img className="hidden light:block" src={url('assets/logo-light.svg')} alt="" width="24" height="24" />
-        <span className="btop__word">flow<b>shelf</b></span>
+        <span className="btop__word">ship<b>blocks</b></span>
       </a>
       <span className={'btop__saved' + (saved ? '' : ' is-off')} title={saved ? 'Your blocks are saved in this browser.' : 'This browser does not let the page save your blocks.'}>
         {saved ? 'Saved' : 'Not saved'}

@@ -23,7 +23,7 @@ let said = false;
 function lint(files: Array<{ path: string; text: string }>): string {
   const bin = process.env.ACTIONLINT || 'actionlint';
   try { execFileSync(bin, ['-version'], { stdio: 'ignore' }); } catch { if (!said) console.log('actionlint not found: the files are not linted'); said = true; return ''; }
-  const dir = mkdtempSync(join(tmpdir(), 'flowshelf-repo-'));
+  const dir = mkdtempSync(join(tmpdir(), 'shipblocks-repo-'));
   try {
     const paths = files.filter((f) => f.path.endsWith('.yml')).map((f) => { const p = join(dir, f.path); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, f.text); return p; });
     try { execFileSync(bin, ['-no-color', '-oneline', ...paths], { cwd: dir, stdio: 'pipe' }); return ''; } catch (e) { return String((e as { stdout?: unknown }).stdout || e); }
