@@ -131,7 +131,7 @@ jobs:
                       "**New crate. Nothing to do before merge.** After merge, CI publishes the first release with the "
                       f"`CRATES_IO_TOKEN` secret{f' in the `{environment}` environment' if environment else ''}.",
                       "",
-                      *[f"- **{c['name']}** {c['version']}" for c in fresh],
+                      *[f"- **`{c['name']}`** `{c['version']}`" for c in fresh],
                       "",
                   ]
                   if len(fresh) > NEW_CRATE_BURST:
@@ -146,10 +146,11 @@ jobs:
                   if environment:
                       values.append(("Environment name", environment))
                   lines += [
-                      "**Before merge, add a trusted publisher, once per crate.** Open each crate's settings. "
+                      "**Before merge, add a trusted publisher, once per crate.** The names come from this pull request: "
+                      "check that each one is a crate of this repository. Open each crate's settings. "
                       "Under **Trusted Publishing**, click **Add**:",
                       "",
-                      *[f"- [{c['name']}](https://crates.io/crates/{c['name']}/settings) {c['version']}" for c in trust],
+                      *[f"- [`{c['name']}`](https://crates.io/crates/{c['name']}/settings) `{c['version']}`" for c in trust],
                       "",
                       "Fill in:",
                       "",
@@ -160,7 +161,7 @@ jobs:
                       "",
                   ]
               if ready:
-                  lines += ["**Publishes on merge:**", "", *[f"- **{c['name']}** {c['version']}" for c in ready], ""]
+                  lines += ["**Publishes on merge:**", "", *[f"- **`{c['name']}`** `{c['version']}`" for c in ready], ""]
               return "\n".join(lines), bool(fresh or trust or ready)
 
 
@@ -213,6 +214,8 @@ jobs:
             echo "No open pull request points at $HEAD_SHA any more; a newer run will comment."
             exit 0
           fi
+          # The commit this card is for: a later commit can come without a new card.
+          printf '\nFor commit %s\n' "$HEAD_SHA" >> "$card"
           existing="$(gh api --paginate "repos/$REPO/issues/$number/comments" \
             --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- crates-setup-card -->"))) | .id' \
             | head -n 1)"

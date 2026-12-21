@@ -484,7 +484,7 @@ jobs:
               if "bad-version" in codes:
                   need(LOOSE.fullmatch(m["version"]) and not VERSION.fullmatch(m["version"]) and not {"needs-suffix", "no-suffix"} &amp; set(codes), f"modules[{i}].version is wrong")
               else:
-                  need(VERSION.fullmatch(m["version"]), f"modules[{i}].version is wrong")
+                  need(len(m["version"]) &lt;= 64 and VERSION.fullmatch(m["version"]), f"modules[{i}].version is wrong")
               need(("also_in" in m) == ("duplicate" in codes), f"modules[{i}].also_in is wrong")
               need("also_in" not in m or FOLDER.fullmatch(m["also_in"]), f"modules[{i}].also_in is wrong")
               need("no-suffix" not in codes or major_suffix(m["module"]), f"modules[{i}] has no /vN at the end")
@@ -606,6 +606,8 @@ jobs:
             echo "No open pull request points at $HEAD_SHA any more; a newer run will comment."
             exit 0
           fi
+          # The commit this card is for: a later commit can come without a new card.
+          printf '\nFor commit %s\n' "$HEAD_SHA" &gt;&gt; "$card"
           existing="$(gh api --paginate "repos/$REPO/issues/$number/comments" \
             --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("&lt;!-- go-setup-card --&gt;"))) | .id' \
             | head -n 1)"

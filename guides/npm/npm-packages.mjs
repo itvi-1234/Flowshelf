@@ -214,7 +214,7 @@ function render() {
     return;
   }
   const pick = (...statuses) => rows.filter((r) => statuses.includes(r.status));
-  const bold = (list) => list.map((r) => `- **\`${r.name}\`** ${r.version}`);
+  const bold = (list) => list.map((r) => `- **\`${r.name}\`** \`${r.version}\``);
   const fresh = pick("new");
   const staged = pick("staged");
   const trust = [...staged, ...pick("update").filter((r) => r.trust === "no")];
@@ -239,7 +239,7 @@ function render() {
     );
   if (trust.length)
     lines.push(
-      "**Set up trusted publishing, once.** Run this on your computer (asks for 2FA), then merge within 2 days:",
+      "**Set up trusted publishing, once.** The names come from this pull request: check that each one is a package of this repository. Then run this on your computer (asks for 2FA), and merge within 2 days:",
       "",
       "```sh",
       trustCommand(trust.map((r) => r.name)),

@@ -13,7 +13,8 @@ name: Publish to crates.io
 
 on:
   push:
-    # Your default branch. Other branches never publish.
+    # Your default branch. This file alone can't stop other branches: a branch can change it.
+    # Set the crates-io environment to deploy only from the default branch.
     branches: [main, master]
     paths: ['**/Cargo.toml']
   workflow_dispatch:

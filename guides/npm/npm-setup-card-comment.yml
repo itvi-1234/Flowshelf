@@ -97,6 +97,8 @@ jobs:
             echo "No open pull request points at $HEAD_SHA any more; a newer run will comment."
             exit 0
           fi
+          # The commit this card is for: a later commit can come without a new card.
+          printf '\nFor commit %s\n' "$HEAD_SHA" >> "$card"
           existing="$(gh api --paginate "repos/$REPO/issues/$number/comments" \
             --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- npm-setup-card -->"))) | .id' \
             | head -n 1)"

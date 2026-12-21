@@ -145,19 +145,21 @@ jobs:
 
       # The pull request number comes from GitHub, never from the card data.
       # A fork's pull request is not listed on the run, so it is looked up by
-      # its commit. It must still be open and point at that commit.
+      # its branch. It must still be open and point at that commit.
       - name: Post or update the comment
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
           body="$RUNNER_TEMP/body.md"
           needed="$(cat "$RUNNER_TEMP/needed")"
           number=""
-          listed="$(jq -r '.workflow_run.pull_requests[]?.number' "$GITHUB_EVENT_PATH")"
+          listed="$(jq -r '.repository.id as $id | .workflow_run.pull_requests[]? | select(.base.repo.id == $id) | .number' "$GITHUB_EVENT_PATH")"
           if [[ -n "$listed" ]]; then
             for n in $listed; do
               if [[ "$n" =~ ^[0-9]+$ && "$(gh api "repos/$REPO/pulls/$n" --jq '.state + " " + .head.sha')" == "open $HEAD_SHA" ]]; then
@@ -166,13 +168,15 @@ jobs:
               fi
             done
           else
-            number="$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" \
+            number="$(gh api --method GET "repos/$REPO/pulls" -f state=open -f "head=$HEAD_OWNER:$HEAD_BRANCH" \
               --jq '.[] | select(.head.sha == env.HEAD_SHA) | .number' | sed -n 1p)"
           fi
           if [[ -z "$number" ]]; then
             echo "No open pull request points at $HEAD_SHA any more; a newer run will comment."
             exit 0
           fi
+          # The commit this card is for: a later commit can come without a new card.
+          printf '\nFor commit %s\n' "$HEAD_SHA" >> "$body"
           existing="$(gh api --paginate "repos/$REPO/issues/$number/comments" \
             --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- maven-setup-card -->"))) | .id' \
             | sed -n 1p)"
