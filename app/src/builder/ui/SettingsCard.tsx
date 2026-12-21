@@ -126,7 +126,7 @@ function NodeSettings({ node, loads }: { node: GraphNode; loads: Loads }) {
     && (!f.only || f.only.is.includes(String(p[f.only.key as keyof typeof p]))));
   const empty = node.type === 'runTests' || node.type === 'checkCode' ? block.summary({ ...p, command: '' }) : undefined, file = block.kind === 'file';
   return (
-    <Shell eyebrow={block.kind === 'start' ? 'Start' : block.kind === 'jobs' ? 'Big block' : file ? 'File' : 'Small block'} heading={block.title} tag={reg ? 'From the guide' : undefined}>
+    <Shell eyebrow={block.kind === 'start' ? 'Start' : block.kind === 'jobs' ? 'Publish' : file ? 'File' : 'Small block'} heading={block.title} tag={reg ? 'From the guide' : undefined}>
       <p className="s-about">{block.about}</p>
       {reg ? <p className="s-about">{reg.once} <a href={url(reg.guide + '#' + reg.setup)}>Steps in the {reg.name} guide</a>.</p> : null}
       {reg ? <SetupButton className="s-btn s-btn--small s-btn--start">Files and setup steps</SetupButton> : null}
