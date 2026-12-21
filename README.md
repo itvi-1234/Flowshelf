@@ -1,153 +1,169 @@
 # flowshelf
 
-Ready CI files for publishing packages with trusted publishing. Each guide
-gives the GitHub Actions files to copy and only the steps you need, checked
-against the registry's own docs.
+Ready CI files for publishing packages with trusted publishing.
 
-The site is plain HTML, CSS and JavaScript. There is no build step and no
-framework, so it can be served as is from GitHub Pages.
+Site: https://itvi-1234.github.io/Flowshelf/
 
-## View it locally
+![The workflow builder while Play runs: blocks on the canvas, the workflow file beside them](docs/screenshots/play.webp)
 
-Open `index.html` in a browser. Everything works from disk.
+- **Guides** for npm, PyPI, Maven Central, crates.io and Go: the GitHub Actions files to copy,
+  and only the steps you need.
+- **Workflow builder:** join blocks on a canvas, or start from a public repo, and copy the
+  workflow file. **Play** shows which jobs would run and why. Nothing runs on GitHub.
+- **Check a workflow:** finds risky parts in a workflow file and offers fixes.
+- **Explain an error:** finds known failures in a publish log and says how to fix them.
 
-Or serve the folder, which is closer to GitHub Pages:
+## Screenshots
+
+**Guides**
+
+![The home page with the guides for five registries](docs/screenshots/home.webp)
+
+**Check a workflow**
+
+![A workflow file with the problems found in it and a fix for each](docs/screenshots/check.webp)
+
+**Explain an error**
+
+![A publish log, the known error in it and how to fix it](docs/screenshots/errors.webp)
+
+## How it is made
+
+The site is made with React, Vite, TypeScript and Tailwind. Every page is built to
+plain HTML, so GitHub Pages can serve it. There is no server.
+
+## Run it
+
+You need Node (the version is under `engines` in `app/package.json`).
 
 ```sh
-python3 -m http.server 8790
-# then open http://127.0.0.1:8790/
+cd app
+npm ci
+npm run dev        # opens a dev server and prints its address
 ```
 
-Force a theme with `?theme=dark` or `?theme=light` (handy for screenshots;
-it is not saved). Without it, the page uses the saved choice from the toggle,
-then the system setting.
+Add `?theme=dark` or `?theme=light` to an address to try a theme. It is not saved.
 
-## Folder layout
+## Test it
 
-```
-index.html                 homepage: hero and registry cards
-builder.html               workflow builder: join blocks on a canvas, get a GitHub Actions file
-guides/
-  npm.html                 one page per registry: add the files, set up once, how a release goes
-  pypi.html
-  maven.html
-  crates.html
-  go.html
-  npm/ pypi/ maven/ crates/ go/
-                           the files shown on each page (also linked for download)
-assets/
-  site.css                 all styles; colour tokens for both themes at the top
-  site.js                  theme toggle, dither field, code highlighting, copy, file tabs, table of contents
-  diagrams/diagrams.js     the 240 x 118 line diagrams on the cards, drawn from small shapes
-  builder/
-    action-meta.js         reads a GitHub action's action.yml and checks owner/repo@version
-    compile.js             the blocks, and graph to YAML (no DOM, so it also runs in Node)
-    editor.js              the canvas, settings panel and file output
-    builder.css            styles for the builder page
-    blocks-data.js         made by tools/sync-blocks.py, do not edit
-tools/
-  sync-code.py             copies the files into the guide pages
-  sync-blocks.py           builds assets/builder/blocks-data.js from the guide files
-tests/
-  run.sh                   runs every check below
-  templates.mjs            every builder template compiles clean and passes actionlint
-  browser/                 builder checks in headless Chrome (lib.mjs drives the browser)
+In `app/`:
+
+```sh
+npm run typecheck
+npm test                                    # unit tests
+ACTIONLINT=/path/to/actionlint npm test     # when actionlint is not on the PATH
 ```
 
-## How to add a guide
+Without `actionlint`, the tests skip the lint parts and say so. When `shellcheck` is installed,
+`actionlint` runs it too, as on GitHub's machines. Some tests measure speed and can fail when the
+computer is busy.
 
-1. Put the files in `guides/<registry>/`. Pin every action to a
-   full commit SHA with the tag in a comment. Take the SHA from the real tag:
+The browser tests need `google-chrome` and a built site. Build and serve it in one terminal:
+
+```sh
+npm run build
+npm run preview -- --port 8791 --strictPort --host 127.0.0.1
+```
+
+Then run them in another one:
+
+```sh
+for t in tests/browser/*.mjs; do node "$t"; done
+SITE_URL=http://127.0.0.1:9000 node tests/browser/smoke.mjs    # when the site is served elsewhere
+```
+
+Their screenshots go to `app/tests/browser/out/`, which git ignores.
+
+## Build it
+
+```sh
+cd app
+npm run build                          # makes app/dist
+BASE_PATH=/Flowshelf/ npm run build    # when the site is served from a sub-path
+npm run preview                        # serves app/dist (use the same BASE_PATH)
+```
+
+## Folders
+
+```
+guides/<registry>/     the files people copy: workflows, scripts. The site shows these same files
+assets/                favicon and logos
+docs/screenshots/      the pictures in this file
+app/
+  src/routes.ts        the list of pages
+  src/pages/           the pages, with one file per guide in pages/guides/
+  src/components/      parts the pages share
+  src/builder/core/    the builder's logic: blocks, templates, graph to YAML. No page code
+  src/builder/ui/      the builder's screen
+  src/builder/play/    the preview run
+  src/builder/repo/    Start from a repo
+  src/builder/share/   the share link, Open in GitHub and the setup checklist
+  src/builder/actions/ the search for actions
+  src/check/           Check a workflow
+  src/errors/          Explain an error
+  src/styles/          colours for both themes are in tokens.css
+  scripts/             used by the build: copies the guide files, writes the HTML pages
+  tests/               unit tests, and the browser tests in tests/browser/
+```
+
+The old site is still here, but it is not deployed: `index.html`, `builder.html`,
+`guides/*.html`, `tools/`, `tests/`, and everything in `assets/` other than the favicon and the
+logos. The new site does not use these files.
+
+## Add a guide
+
+1. Put the files in `guides/<registry>/`. Pin every action to a full commit SHA, with
+   the version in a comment. Get the SHA from the real tag:
 
    ```sh
    git ls-remote https://github.com/<owner>/<repo> refs/tags/<tag> 'refs/tags/<tag>^{}'
    ```
 
-   For an annotated tag, use the SHA on the `^{}` line. Check the file with
-   `actionlint`.
-2. Copy `guides/npm.html` to `guides/<registry>.html` and replace the text.
-   Keep it to numbered steps: add the files, set up once, release. End with
-   one `Sources:` line and the `Last checked` date.
-3. Point each file tab at its file with the include markers (path relative
-   to the page):
+   If there is a line that ends with `^{}`, use the SHA on that line. Check the files with
+   `actionlint`. All guides must pin an action to the same version.
+2. Add the registry to `GUIDES` in `app/src/routes.ts`. The build stops when a folder in
+   `guides/` has no page, or a page has no folder.
+3. Copy `app/src/pages/guides/NpmGuide.tsx` to a new file, change the text and import your
+   files with `?raw`. Keep it short: add the files, set up once, how a release goes.
+4. Add the new page to `app/src/pages/load.ts`, a card to `app/src/pages/HomePage.tsx`, and a
+   drawing to `app/src/components/diagrams.ts`. The sidebar finds the page by itself.
+5. Every claim about a registry needs a link to an official page that you opened and read.
+   If you could not check something, leave it out.
 
-   ```html
-   <pre tabindex="0"><code><!-- include: <registry>/<file> --><!-- /include --></code></pre>
-   ```
+Do not copy a guide file into the app. The pages and the builder read `guides/` when the
+site is built.
 
-   Then run `python3 tools/sync-code.py`. Use `--check` in CI to fail when a
-   page is out of date.
-4. On `index.html`, turn the registry's card into a link (`<a class="card" href="guides/<registry>.html">`)
-   and replace the `Soon` tag with `Get the files`.
-5. Every claim about a registry links to an official page that you opened and
-   read. If you could not verify something, leave it out or say so plainly.
+## Change the builder
 
-## Workflow builder
+The basic blocks and the templates are in `app/src/builder/core/compile.ts`. The blocks for
+checks, files, releases, images, deploys and upkeep are in `more-blocks.ts` beside it. For a new
+block of that kind:
 
-builder.html turns a graph of blocks into one workflow file. A line between two
-blocks means "runs after". Small blocks are steps: a chain of them is one job,
-and a new job starts where a chain splits or joins. A big block brings whole
-jobs from a guide file, unchanged.
+1. Add its name to `MoreType` in `types.ts`, its entry to `moreBlocks()` and its key to a group
+   in `MORE_GROUPS`, both in `more-blocks.ts`.
+2. Put its checks in `more-checks.ts`. The settings of a job (environment, condition, variables,
+   matrix, database) are in `job-extra.ts`.
+3. Add what Play says to `play/more-words.ts`, its setup steps to `share/more-items.ts`, and other
+   words for the search to `ui/block-words.ts`.
 
-The builder keeps no copy of any workflow. The pinned action versions and the
-npm jobs come from the files in `guides/`. After you change a guide file, run:
+The jobs of the five publish blocks (npm, PyPI, Maven Central, crates.io, Go) come from the files
+in `guides/`. If a file changes in a way the builder does not know, the build stops with an error.
 
-```sh
-python3 tools/sync-blocks.py           # rewrite assets/builder/blocks-data.js
-python3 tools/sync-blocks.py --check   # exit 1 if it is out of date
-```
+Do not write action versions in the code. An action that a guide file pins gets that version. The
+others are looked up on GitHub when the user adds the block, and are kept in the block with their
+commit.
 
-The script stops with an error when the npm guide file no longer has the shape
-the builder expects, so a change there is never dropped without notice.
+The words of each publish block are in `app/src/builder/core/registries.ts`. For a new registry,
+add an entry there and its type in `types.ts`. Then `npm run typecheck` shows the other places
+that need it: the template, the setup checklist and Start from a repo.
 
-To add a small block, add an entry to `BLOCKS` in `assets/builder/compile.js`
-(title, fields, and a `step()` that returns the step's YAML) and put its key in
-`PALETTE`. Check the output of every template with `actionlint`.
+Run `npm test` in `app/` with `actionlint`: it lints every template and many graphs with the other
+blocks.
 
-## Checks
+## Deploy
 
-Serve the site (see above), then run:
+`.github/workflows/deploy.yml` checks and builds the site on every pull request. On `main` it
+also puts the site on GitHub Pages. You can start it by hand from the Actions tab.
 
-```sh
-./tests/run.sh                                   # all checks
-ACTIONLINT=/path/to/actionlint ./tests/run.sh    # when actionlint is not on the PATH
-SITE_URL=http://127.0.0.1:9000 ./tests/run.sh    # when the site is served elsewhere
-```
-
-It runs both sync checks, the template check and the browser checks (Node and
-google-chrome). Browser screenshots go to `tests/browser/out/`, which git ignores.
-
-## Code blocks
-
-```html
-<figure class="code" data-lang="yaml" data-lines>
-  <figcaption class="code__bar">
-    <span class="code__file">file name</span>
-    <span class="code__actions"><button class="code__btn code__copy" type="button"><span class="label">Copy</span></button></span>
-  </figcaption>
-  <pre tabindex="0"><code>...</code></pre>
-</figure>
-```
-
-`data-lang` is `yaml` (full highlighting), `js` (`//` comments) or anything
-else (`#` comments).
-
-Several files in one block: wrap the figures in `<div class="filetabs">` with a
-`role="tablist"` row of `role="tab"` buttons, one per figure (`role="tabpanel"`).
-See `guides/npm.html`. Without JavaScript every file shows.
-`data-lines` adds line numbers; they are drawn by CSS, so they are never copied.
-
-## Diagrams
-
-`assets/diagrams/diagrams.js` builds each card drawing from a few shapes (box,
-pin, wire, key, cube, clock and so on). Colours come from the `--dg-*` tokens,
-so one drawing works in both themes. Add a drawing to the `D` object and use it
-with `<div class="tile" data-diagram="name"></div>`. Diagrams are decorative
-(`aria-hidden`): the card text must carry the meaning.
-
-## Rename the site
-
-The working name `flowshelf` appears in the `<title>` of each page and in the
-wordmark in the header and footer, where `shelf` sits in a `wordmark__b`
-span in the accent colour. The icon is
-`assets/logo-dark.svg`, `assets/logo-light.svg` and `assets/favicon.svg`.
+One time only: in the repo settings, open **Pages** and set **Source** to **GitHub Actions**.
+Do this before the first push to `main`, or the deploy fails.
