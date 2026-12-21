@@ -23,7 +23,8 @@ function findActionlint(): string | null {
 }
 const lint = findActionlint();
 // Lint the YAML files of many results in one actionlint run. Returns actionlint's output, '' when fine.
-function lintAll(results: CompileResult[]): string {
+// actionlint also runs shellcheck on the scripts when that is installed, as on GitHub's machines.
+function lintAll(results: CompileResult[], ...options: string[]): string {
   if (!lint) return '';
   const dir = mkdtempSync(join(tmpdir(), 'flowshelf-core-'));
   try {
@@ -37,7 +38,7 @@ function lintAll(results: CompileResult[]): string {
         paths.push(p);
       }
     });
-    try { execFileSync(lint, ['-no-color', '-oneline', ...paths], { cwd: dir, stdio: 'pipe', maxBuffer: 1 << 26 }); return ''; }
+    try { execFileSync(lint, ['-no-color', '-oneline', ...options, ...paths], { cwd: dir, stdio: 'pipe', maxBuffer: 1 << 26 }); return ''; }
     catch (e) { return String((e as { stdout?: unknown }).stdout || e); }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
@@ -175,7 +176,8 @@ test('a command that starts with an indented no-break space keeps its indent', (
   for (const c of ['\u00a0', '\ufeff', '\u3000']) {
     const r = B.compile(chain([['start'], ['checkout'], ['runCommand', { command: '  ' + c + '\nnpm test' }]]));
     assert.ok(r.files[0]!.text.includes('run: |2\n            ' + c + '\n          npm test\n'), JSON.stringify(c));
-    assert.equal(lintAll([r]), '');
+    // The script is broken on purpose: only the YAML counts here.
+    assert.equal(lintAll([r], '-shellcheck='), '');
   }
 });
 
@@ -334,7 +336,7 @@ let seed = 7;
 function rnd(): number { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
 const pick = <T>(a: readonly T[]): T => a[Math.floor(rnd() * a.length)]!;
 const SAFE = ['echo hi', 'make build', 'echo "${{ github.sha }}"', 'echo "${{ runner.os }}"', "echo '${{ format('{0}-x', github.ref_name) }}'", 'echo "${{ steps.cache.outputs.cache-hit }}"',
-  'echo "${{ env.A || \'x\' }}"', '  indented\n  two lines', 'echo "${{ hashFiles(\'**/package-lock.json\') }}"', 'echo "${{ inputs.dry_run }}"', 'echo done\n\n\n', "echo 'it''s'"];
+  'echo "${{ env.A || \'x\' }}"', '  indented\n  two lines', 'echo "${{ hashFiles(\'**/package-lock.json\') }}"', 'echo "${{ inputs.dry_run }}"', 'echo ready\n\n\n', "echo 'it''s'"];
 function sane(): Graph {
   const g = B.fromTemplate(pick(['test', 'npm', 'testNpm', 'matrix']));
   const start = g.nodes[0]!.props as Record<string, unknown>;
