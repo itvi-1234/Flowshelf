@@ -99,7 +99,7 @@ test('every reason in the blocks list has few words', () => {
     for (const n of s.getState().graph.nodes) {
       for (const type of B.PALETTE.flatMap((g) => g.items)) {
         const why = s.addWhy(type, n.id), short = shortReason(why, type);
-        assert.equal(!!short, !!why);
+        assert.equal(!!short, !!why && !why.startsWith('Use one '));
         if (short.length > 34) long.add(short);
       }
     }

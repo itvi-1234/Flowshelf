@@ -2,13 +2,15 @@
 import { BLOCKS, TYPES, io, known, publishOf } from '../core/builder.ts';
 import type { BlockType, CompileResult, Graph, GraphNode, TypeName } from '../core/types.ts';
 
-// Why a block of this type cannot be added, in a few words that fit in the blocks list. The whole
-// reason shows in the card beside the list, and in a message after a click.
+// Why a block of this type cannot be added, in a few words that fit in the blocks list. Empty:
+// the list shows the block dim, without words. The whole reason shows in the card beside the list,
+// and in a message after a click.
 export function shortReason(why: string, type: BlockType): string {
   if (!why) return '';
   if (/loop/i.test(why)) return 'Fix the loop first';
   if (/already a Start/.test(why)) return 'Already on the canvas';
-  if (/^Use one /.test(why)) return 'One publish block per file';
+  // It is true for every publish block at once: the same line under each of them is only noise.
+  if (/^Use one /.test(why)) return '';
   if (/already a Dependabot/.test(why)) return 'Already on the canvas';
   if (/must come after the checks/.test(why)) return publishOf(type) ? 'Must come after the checks' : 'Must go before publishing';
   if (/must come after the tests/.test(why)) return publishOf(type) ? 'Must come after the tests' : 'Must go before publishing';

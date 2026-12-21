@@ -40,7 +40,7 @@ export const routes: Route[] = [
     kind: 'builder',
     file: 'builder.html',
     title: 'Workflow builder · shipblocks',
-    description: 'Join small and big blocks on a canvas and get a GitHub Actions workflow. Big blocks hold the publish jobs of the shipblocks guides.',
+    description: 'Join blocks on a canvas and get a GitHub Actions workflow, with ready blocks that publish to npm, PyPI, Maven Central, crates.io and Go.',
   },
   {
     id: 'check',

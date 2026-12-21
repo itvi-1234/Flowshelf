@@ -42,8 +42,9 @@ await builderTest('layout', async (p, ok) => {
   ok(await p.eval(`(()=>{const e=document.querySelector('.bpal__scroll'),l=[...e.querySelectorAll('.bpal__item')].at(-1).getBoundingClientRect();return e.scrollHeight<=e.clientHeight&&l.bottom<=innerHeight})()`), '768 high: the whole blocks list is in view');
   for (const id of ['n1', 'n2', 'n5', 'n6']) {
     await p.pick(id);
-    ok(await p.eval(`(()=>{const e=document.querySelector('.bpal__scroll'),w=[...e.querySelectorAll('.bpal__item.is-blocked')].map((b)=>b.querySelector('.bpal__why'));return e.scrollHeight<=e.clientHeight&&e.scrollWidth<=e.clientWidth&&w.length>0&&w.every((x)=>x&&x.textContent&&x.scrollWidth<=x.clientWidth)})()`), '768 high: with ' + id + ' selected each blocked block says why, and the list still fits');
+    ok(await p.eval(`(()=>{const e=document.querySelector('.bpal__scroll'),w=[...e.querySelectorAll('.bpal__item.is-blocked')].filter((b)=>!/Not possible: Use one /.test(b.getAttribute('aria-label'))).map((b)=>b.querySelector('.bpal__why'));return e.scrollHeight<=e.clientHeight&&e.scrollWidth<=e.clientWidth&&w.length>0&&w.every((x)=>x&&x.textContent&&x.scrollWidth<=x.clientWidth)})()`), '768 high: with ' + id + ' selected each blocked block says why, and the list still fits');
   }
+  ok(await p.eval(`(()=>{const w=[...document.querySelectorAll('.bpal__item[data-type$="Publish"]')];return w.length>1&&w.every((b)=>b.matches('.is-blocked')&&!b.querySelector('.bpal__why')&&/Not possible: Use one /.test(b.getAttribute('aria-label')))})()`), 'with a publish block on the canvas the others are dim, without the same line under each');
   await p.press('Templates');
   ok(await p.eval(`(()=>{const e=document.querySelector('.bpop__box');return e.scrollHeight<=e.clientHeight&&e.getBoundingClientRect().bottom<=innerHeight})()`), '768 high: the Templates menu needs no scroll');
   ok(await p.count('.bpop__group') === 3 && await p.count('[data-template]') === 8 && !(await p.shown('[data-open-repo="menu"]')), 'the templates are in groups');

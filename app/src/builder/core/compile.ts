@@ -103,7 +103,7 @@ const TEST_CMD: Readonly<Record<Lang, string>> = { node: 'npm test', python: 'py
 export const PALETTE: ReadonlyArray<{ title: string; items: BlockType[]; closed?: true }> = [
   { title: 'Start', items: ['start'] },
   { title: 'Small blocks', items: ['checkout', 'setupNode', 'setupPython', 'setupJava', 'setupGo', 'npmCi', 'runTests', 'runCommand', 'useAction'] },
-  { title: 'Big blocks', items: REGISTRIES.map((r) => r.type) },
+  { title: 'Publish to registries', items: REGISTRIES.map((r) => r.type) },
   ...MORE_GROUPS,
 ];
 
