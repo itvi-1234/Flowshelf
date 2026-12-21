@@ -122,7 +122,8 @@
 
 on:
   push:
-    # Your default branch. Other branches never publish.
+    # Your default branch. This file alone can't stop other branches: a branch can change it.
+    # Set the pypi environment to deploy only from the default branch.
     branches: [main, master]
     # A version set outside pyproject.toml (dynamic): run it by hand after the bump.
     paths: ['**/pyproject.toml']
@@ -473,7 +474,7 @@ jobs:
               owner, repository = repo.split("/", 1)
 
               def bold(items):
-                  return [f"- **`{p['name']}`** {'(version from the build)' if p['version'] == 'dynamic' else p['version']}"
+                  return [f"- **`{p['name']}`** {'(version from the build)' if p['version'] == 'dynamic' else '`' + p['version'] + '`'}"
                           for p in items]
 
               def fields(project):
@@ -508,13 +509,14 @@ jobs:
                           "**One new project per run.** PyPI makes one new project each time the publish workflow "
                           f"runs, so a merge publishes **{first}** and skips the other new ones. Add the pending "
                           f"publisher for **{first}** now. When it is on PyPI, add the next one and run "
-                          "**Publish to PyPI** again (Actions tab, untick **Dry run**). Repeat for each new project.",
+                          "the publish workflow again (Actions tab, untick **Dry run**). Repeat for each new project.",
                           "",
                       ]
                   lines += ["It does not reserve the name: merge soon after.", ""]
               if trust:
                   lines += [
                       "**Already on PyPI: add a trusted publisher before merge.** No upload from this workflow was found. "
+                      "The names come from this pull request: check that each one is a project of this repository. "
                       "On pypi.org, open **Your projects**, then **Manage**, then **Publishing**. Pick **GitHub**, "
                       "fill in these values and click **Add**:",
                       "",
@@ -580,6 +582,8 @@ jobs:
             echo "No open pull request points at $HEAD_SHA any more; a newer run will comment."
             exit 0
           fi
+          # The commit this card is for: a later commit can come without a new card.
+          printf '\nFor commit %s\n' "$HEAD_SHA" &gt;&gt; "$card"
           existing="$(gh api --paginate "repos/$REPO/issues/$number/comments" \
             --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("&lt;!-- pypi-setup-card --&gt;"))) | .id' \
             | head -n 1)"

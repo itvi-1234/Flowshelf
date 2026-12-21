@@ -14,7 +14,8 @@ name: Publish to npm
 
 on:
   push:
-    # Your default branch. Other branches never publish.
+    # Your default branch. This file alone can't stop other branches: a branch can change it.
+    # Set the npm environment to deploy only from the default branch.
     branches: [main, master]
     paths: ['**/package.json']
   workflow_dispatch:
@@ -138,20 +139,10 @@ jobs:
       - name: Set up Node.js for npmjs.com
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24'
+          # npm stage publish needs npm 11.15.0 or later. Node.js 24.18.0 and later have it.
+          node-version: '^24.18.0'
           registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
-
-      # npm stage publish needs npm 11.15.0 or later.
-      - name: Make sure npm is new enough
-        shell: bash
-        run: |
-          set -euo pipefail
-          minimum=11.15.0
-          if [[ "$(printf '%s\n' "$minimum" "$(npm --version)" | sort -V | head -n 1)" != "$minimum" ]]; then
-            npm install --global "npm@^$minimum"
-          fi
-          npm --version
 
       - name: Publish, or stage a first release
         shell: bash

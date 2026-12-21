@@ -15,7 +15,8 @@ name: Publish to PyPI
 
 on:
   push:
-    # Your default branch. Other branches never publish.
+    # Your default branch. This file alone can't stop other branches: a branch can change it.
+    # Set the pypi environment to deploy only from the default branch.
     branches: [main, master]
     # A version set outside pyproject.toml (dynamic): run it by hand after the bump.
     paths: ['**/pyproject.toml']

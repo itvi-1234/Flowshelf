@@ -11,7 +11,8 @@ name: Publish to Maven Central
 
 on:
   push:
-    # Your default branch. Other branches never publish.
+    # Your default branch. This file alone can't stop other branches: a branch can change it.
+    # Set the maven-central environment to deploy only from the default branch.
     branches: [main, master]
     paths: ['**/pom.xml']
   workflow_dispatch:
@@ -229,7 +230,8 @@ jobs:
             cd "$root/$dir"
             if [[ "$status" != upload ]]; then
               if [[ "$needed" == yes ]]; then
-                # An upload below depends on it. It builds without the secrets.
+                # An upload below depends on it. The secrets are not in its variables,
+                # but every Maven plugin in this job can still reach them.
                 env -u MAVEN_CENTRAL_USERNAME -u MAVEN_CENTRAL_PASSWORD -u MAVEN_GPG_KEY -u MAVEN_GPG_PASSPHRASE \
                   mvn -B -ntp -DskipTests install
               fi

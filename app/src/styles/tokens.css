@@ -1,0 +1,98 @@
+/* Colour tokens for both themes. Dark is the default; data-theme="light" on <html> switches them. */
+
+:root {
+  color-scheme: dark;
+  --bg-page: #07080b;
+  --bg-panel: #0e1015;
+  --bg-raised: #14171d;
+  --bg-inset: #0b0d12;
+  --rail: rgb(255 255 255 / .05);
+  --hairline: #1f222a;
+  --border: #262a33;
+  --text: #eceef2;
+  --text-muted: #9aa1ad;
+  --text-faint: #7d8491;
+  --accent: #5b9dff;
+  --gooey-bar: #1c2028;
+  --gooey-active: #2f6fe0;
+  --accent-text: #7cb0ff;
+  --on-accent: #06101f;
+  --focus: #7cb0ff;
+  --note: #7cb0ff;
+  --warn: #f2b84b;
+  --error: #ff7b72;
+  --ok: #4cc38a;
+  --tint-note: rgb(91 157 255 / .08);
+  --tint-warn: rgb(242 184 75 / .08);
+  --tint-error: rgb(255 123 114 / .08);
+  --tint-ok: rgb(76 195 138 / .08);
+
+  --dg-tile: #0a1630;
+  --dg-grid: transparent;
+  --dg-ink: #5b9dff;
+  --dg-line: #2a4a8c;
+  --dg-fill: #0f2148;
+  --dg-hole: var(--dg-tile);
+
+  --dither-dot: #2f6fe0;
+  --dither-bg: #081225;
+  --dither-top: 0.82;
+
+  --syn-key: #7cb0ff;
+  --syn-str: #a5d6a7;
+  --syn-num: #f2b84b;
+  --syn-comment: #7d8491;
+  --syn-expr: #d2a8ff;
+  --syn-punct: #9aa1ad;
+  --syn-sha: #7d8491;
+
+  --shadow-panel: 0 1px 0 rgb(255 255 255 / .04) inset, 0 30px 80px -40px rgb(0 0 0 / .8);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-page: #f4f5f7;
+  --bg-panel: #ffffff;
+  --bg-raised: #f7f8fa;
+  --bg-inset: #eef0f3;
+  --rail: rgb(0 0 0 / .06);
+  --hairline: #e3e5e9;
+  --border: #d9dce1;
+  --text: #14171c;
+  --text-muted: #5a616d;
+  --text-faint: #626976;
+  --accent: #1f5fe0;
+  --gooey-bar: #e8ebf0;
+  --gooey-active: #1f5fe0;
+  --accent-text: #1f5fe0;
+  --on-accent: #ffffff;
+  --focus: #1f5fe0;
+  --note: #1f5fe0;
+  --warn: #9a5b00;
+  --error: #c9302c;
+  --ok: #17744a;
+  --tint-note: rgb(31 95 224 / .06);
+  --tint-warn: rgb(154 91 0 / .06);
+  --tint-error: rgb(201 48 44 / .05);
+  --tint-ok: rgb(26 127 75 / .06);
+
+  --dg-tile: #f6f9ff;
+  --dg-grid: #e4ecf8;
+  --dg-ink: #1f5fe0;
+  --dg-line: #a9c2ef;
+  --dg-fill: #e9f0ff;
+
+  --dither-dot: #9cbcf5;
+  --dither-bg: #eaf2ff;
+  --dither-top: 0.7;
+
+  --syn-key: #1f5fe0;
+  --syn-str: #2f7a3a;
+  --syn-num: #9a5b00;
+  --syn-comment: #626976;
+  --syn-expr: #7a3fc4;
+  --syn-punct: #5a616d;
+  --syn-sha: #626976;
+
+  --shadow-panel: 0 1px 2px rgb(16 24 40 / .06), 0 24px 60px -36px rgb(16 24 40 / .25);
+}
