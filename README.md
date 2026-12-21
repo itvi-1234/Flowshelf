@@ -1,10 +1,32 @@
-# Shipblocks
+<p align="center">
+  <a href="https://itvi-1234.github.io/Shipblocks/">
+    <picture>
+      <source media="(prefers-color-scheme: light)" srcset="docs/banner-light.svg">
+      <img alt="Shipblocks" src="docs/banner-dark.svg" width="100%">
+    </picture>
+  </a>
+</p>
 
-Ready CI files for publishing packages with trusted publishing.
+<p align="center"><strong>Ready CI files for publishing packages with trusted publishing.</strong></p>
 
-Site: https://itvi-1234.github.io/Shipblocks/
+<p align="center">
+  <a href="https://github.com/itvi-1234/Shipblocks/actions/workflows/deploy.yml"><img alt="Site build" src="https://github.com/itvi-1234/Shipblocks/actions/workflows/deploy.yml/badge.svg?branch=main"></a>
+  <img alt="React" src="https://img.shields.io/badge/React-161b22?style=flat&logo=react&logoColor=5B9DFF">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-161b22?style=flat&logo=typescript&logoColor=5B9DFF">
+  <img alt="Vite" src="https://img.shields.io/badge/Vite-161b22?style=flat&logo=vite&logoColor=5B9DFF">
+  <img alt="Tailwind CSS" src="https://img.shields.io/badge/Tailwind%20CSS-161b22?style=flat&logo=tailwindcss&logoColor=5B9DFF">
+</p>
 
-![The workflow builder while Play runs: blocks on the canvas, the workflow file beside them](docs/screenshots/play.webp)
+<p align="center">
+  <a href="https://itvi-1234.github.io/Shipblocks/"><strong>Open the site</strong></a> ·
+  <a href="https://itvi-1234.github.io/Shipblocks/builder.html">Workflow builder</a> ·
+  <a href="https://itvi-1234.github.io/Shipblocks/check.html">Check a workflow</a> ·
+  <a href="https://itvi-1234.github.io/Shipblocks/errors.html">Explain an error</a>
+</p>
+
+<p align="center">
+  <a href="https://itvi-1234.github.io/Shipblocks/"><img alt="The home page: guides for five registries, and three tools" src="docs/screenshots/hero.webp" width="100%"></a>
+</p>
 
 - **Guides** for npm, PyPI, Maven Central, crates.io and Go: the GitHub Actions files to copy,
   and only the steps you need.
@@ -15,9 +37,9 @@ Site: https://itvi-1234.github.io/Shipblocks/
 
 ## Screenshots
 
-**Guides**
+**Workflow builder**
 
-![The home page with the guides for five registries](docs/screenshots/home.webp)
+![The workflow builder while Play runs: blocks on the canvas, the workflow file beside them](docs/screenshots/play.webp)
 
 **Check a workflow**
 
@@ -88,7 +110,7 @@ npm run preview                        # serves app/dist (use the same BASE_PATH
 ```
 guides/<registry>/     the files people copy: workflows, scripts. The site shows these same files
 assets/                favicon and logos
-docs/screenshots/      the pictures in this file
+docs/                  the banner and the pictures in this file
 app/
   src/routes.ts        the list of pages
   src/pages/           the pages, with one file per guide in pages/guides/
