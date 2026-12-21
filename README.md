@@ -2,7 +2,7 @@
 
 Ready CI files for publishing packages with trusted publishing.
 
-Site: https://itvi-1234.github.io/shipblocks/
+Site: https://itvi-1234.github.io/Shipblocks/
 
 ![The workflow builder while Play runs: blocks on the canvas, the workflow file beside them](docs/screenshots/play.webp)
 
@@ -79,7 +79,7 @@ Their screenshots go to `app/tests/browser/out/`, which git ignores.
 ```sh
 cd app
 npm run build                          # makes app/dist
-BASE_PATH=/shipblocks/ npm run build    # when the site is served from a sub-path
+BASE_PATH=/Shipblocks/ npm run build    # when the site is served from a sub-path
 npm run preview                        # serves app/dist (use the same BASE_PATH)
 ```
 
