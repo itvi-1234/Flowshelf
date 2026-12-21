@@ -109,7 +109,7 @@ export function Palette({ peeks, onCollapse }: { peeks: boolean; onCollapse: (()
             </h2>
             <ul className="bpal__list" hidden={!g.open}>
               {g.items.map((type) => {
-                const b = BLOCKS[type], no = why.get(type) ?? '';
+                const b = BLOCKS[type], no = why.get(type) ?? '', short = shortReason(no, type);
                 return (
                   <li key={type}>
                     <button className={'bpal__item' + (no ? ' is-blocked' : '')} type="button" draggable={!no} data-type={type}
@@ -131,7 +131,7 @@ export function Palette({ peeks, onCollapse }: { peeks: boolean; onCollapse: (()
                       onFocus={(e) => { if (peeks && e.currentTarget.matches(':focus-visible')) setPeek({ type, el: e.currentTarget }); }}
                       onBlur={hide}>
                       <Icon name={iconOf(type, b.icon)} />
-                      <span className="bpal__name">{b.title}{no ? <span className="bpal__why">{shortReason(no, type)}</span> : null}</span>
+                      <span className="bpal__name">{b.title}{short ? <span className="bpal__why">{short}</span> : null}</span>
                     </button>
                   </li>
                 );
