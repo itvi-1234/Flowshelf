@@ -4,12 +4,30 @@ Ready CI files for publishing packages with trusted publishing.
 
 Site: https://itvi-1234.github.io/Flowshelf/
 
+![The workflow builder while Play runs: blocks on the canvas, the workflow file beside them](docs/screenshots/play.webp)
+
 - **Guides** for npm, PyPI, Maven Central, crates.io and Go: the GitHub Actions files to copy,
   and only the steps you need.
 - **Workflow builder:** join blocks on a canvas, or start from a public repo, and copy the
   workflow file. **Play** shows which jobs would run and why. Nothing runs on GitHub.
 - **Check a workflow:** finds risky parts in a workflow file and offers fixes.
 - **Explain an error:** finds known failures in a publish log and says how to fix them.
+
+## Screenshots
+
+**Guides**
+
+![The home page with the guides for five registries](docs/screenshots/home.webp)
+
+**Check a workflow**
+
+![A workflow file with the problems found in it and a fix for each](docs/screenshots/check.webp)
+
+**Explain an error**
+
+![A publish log, the known error in it and how to fix it](docs/screenshots/errors.webp)
+
+## How it is made
 
 The site is made with React, Vite, TypeScript and Tailwind. Every page is built to
 plain HTML, so GitHub Pages can serve it. There is no server.
@@ -70,6 +88,7 @@ npm run preview                        # serves app/dist (use the same BASE_PATH
 ```
 guides/<registry>/     the files people copy: workflows, scripts. The site shows these same files
 assets/                favicon and logos
+docs/screenshots/      the pictures in this file
 app/
   src/routes.ts        the list of pages
   src/pages/           the pages, with one file per guide in pages/guides/
