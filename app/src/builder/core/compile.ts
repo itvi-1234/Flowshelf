@@ -103,8 +103,9 @@ const TEST_CMD: Readonly<Record<Lang, string>> = { node: 'npm test', python: 'py
 export const PALETTE: ReadonlyArray<{ title: string; items: BlockType[]; closed?: true }> = [
   { title: 'Start', items: ['start'] },
   { title: 'Small blocks', items: ['checkout', 'setupNode', 'setupPython', 'setupJava', 'setupGo', 'npmCi', 'runTests', 'runCommand', 'useAction'] },
-  { title: 'Publish to registries', items: REGISTRIES.map((r) => r.type) },
   ...MORE_GROUPS,
+  // Last, as in a workflow.
+  { title: 'Publish to registries', items: REGISTRIES.map((r) => r.type) },
 ];
 
 export const SID_TEXT = 'Another step in this job has the same step id';
