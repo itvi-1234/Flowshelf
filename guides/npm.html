@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publish to npm · flowshelf</title>
+<meta name="description" content="Ready GitHub Actions files that publish npm packages: copy four files, add one token, merge.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#07080b">
+<script>
+  // Pick the theme before the page paints: ?theme= (not saved), then the saved choice, then the system setting.
+  (function () {
+    var d = document.documentElement, q = null, saved = null;
+    try { q = new URLSearchParams(location.search).get('theme'); } catch (e) {}
+    try { saved = localStorage.getItem('tp-theme'); } catch (e) {}
+    d.dataset.theme = q === 'light' || q === 'dark' ? q
+      : saved === 'light' || saved === 'dark' ? saved
+      : window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    d.classList.add('js');
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=JetBrains+Mono:wght@400..600&amp;display=swap">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/diagrams/diagrams.js" defer></script>
+<script src="../assets/site.js" defer></script>
+<script src="../assets/gooey-tabs.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <div class="wrap topbar__inner">
+    <a class="wordmark" href="../index.html"><span>flow<span class="wordmark__b">shelf</span></span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="npm.html" class="is-current" aria-current="page">Get started</a>
+      <a href="../builder.html">Builder</a>
+    </nav>
+    <div class="topbar__end">
+      <button class="theme-toggle" type="button" aria-label="Switch theme">
+        <svg class="i-moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1Z"/></svg>
+        <svg class="i-sun" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.4M8 13.1v1.4M1.5 8h1.4M13.1 8h1.4M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap shell">
+<details class="sidebar" open>
+  <summary>Menu</summary>
+  <nav class="sidebar__inner" aria-label="Registries">
+    <p class="sidebar__title">Registries</p>
+    <ul>
+      <li><a href="npm.html" class="is-page" aria-current="page">npm</a>
+        <ol>
+              <li><a href="#files">1. Add the files</a></li>
+              <li><a href="#token">2. Add the token</a></li>
+              <li><a href="#flow">How a release goes</a></li>
+        </ol>
+      </li>
+      <li><a href="pypi.html">PyPI</a></li>
+      <li><a href="maven.html">Maven Central</a></li>
+      <li><a href="crates.html">crates.io</a></li>
+      <li><a href="go.html">Go modules</a></li>
+    </ul>
+  </nav>
+</details>
+  <div class="shell__main">
+  <div class="guide-top">
+    <div class="frame frame--guide">
+      <canvas class="dither" aria-hidden="true"></canvas>
+      <div class="panel">
+        <div class="guide-head">
+          <div>
+            <p class="eyebrow crumbs"><a href="../index.html#registries">Registries</a> / npm</p>
+            <h1>Publish to npm</h1>
+            <p class="lead">Copy four files, add one token, merge. CI does the rest.</p>
+          </div>
+          <div class="tile" data-diagram="npm"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout">
+
+    <article class="content">
+      <div class="steps steps--page">
+
+        <section class="step" id="files" aria-labelledby="files-h">
+          <div class="step__num" aria-hidden="true">1</div>
+          <h2 id="files-h"><span class="visually-hidden">Step 1: </span>Add the files</h2>
+          <p>Put these four files in your repository and merge them into your default branch.</p>
+
+          <div class="filetabs">
+            <div class="filetabs__list" role="tablist" aria-label="Files">
+              <button class="filetabs__tab" type="button" role="tab" id="tab-publish" aria-controls="panel-publish" aria-selected="true">npm-publish.yml</button>
+              <button class="filetabs__tab" type="button" role="tab" id="tab-card" aria-controls="panel-card" aria-selected="false" tabindex="-1">npm-setup-card.yml</button>
+              <button class="filetabs__tab" type="button" role="tab" id="tab-comment" aria-controls="panel-comment" aria-selected="false" tabindex="-1">npm-setup-card-comment.yml</button>
+              <button class="filetabs__tab" type="button" role="tab" id="tab-script" aria-controls="panel-script" aria-selected="false" tabindex="-1">npm-packages.mjs</button>
+            </div>
+
+            <figure class="code code--tall" data-lang="yaml" data-lines role="tabpanel" id="panel-publish" aria-labelledby="tab-publish">
+              <figcaption class="code__bar"><span class="code__file">.github/workflows/npm-publish.yml</span><span class="code__actions"><a class="code__btn" href="npm/npm-publish.yml" download>Download</a><button class="code__btn code__copy" type="button"><span class="label">Copy</span><span class="visually-hidden"> npm-publish.yml</span></button></span></figcaption>
+              <pre tabindex="0"><code><!-- include: npm/npm-publish.yml -->name: Publish to npm
+
+# Put this file at .github/workflows/npm-publish.yml and keep the name:
+# npm trusts one workflow file name.
+# Needs .github/scripts/npm-packages.mjs.
+# Public npm packages only.
+#
+# Merge a version bump: new versions publish by themselves.
+# Run it by hand (Actions tab): dry run is on by default.
+#
+# A package that is on npm publishes with trusted publishing (no token).
+# A package that is not on npm yet is staged with the NPM_STAGE_TOKEN secret,
+# and someone approves it on npmjs.com.
+
+on:
+  push:
+    # Your default branch. Other branches never publish.
+    branches: [main, master]
+    paths: ['**/package.json']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: build and check, publish nothing'
+        type: boolean
+        default: true
+      packages:
+        description: 'Package folders, comma-separated (for example packages/core,packages/cli). Empty means all.'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+# One publish at a time. A running publish is never cancelled.
+# Dry runs queue on their own, so a manual dry run never pushes a waiting merge run out of the queue.
+concurrency:
+  group: npm-publish-${{ (github.event_name == 'workflow_dispatch' &amp;&amp; inputs.dry_run) &amp;&amp; 'dry-run' || 'release' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and check
+    # Only the default branch publishes.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      count: ${{ steps.pack.outputs.count }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Look each package up on npm
+        shell: bash
+        env:
+          PACKAGES: ${{ inputs.packages }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          # The publish job's environment, for the npm trust command. '' when it has none.
+          PUBLISH_ENVIRONMENT: npm
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/npm"
+          # This file's name, for the npm trust command.
+          PUBLISH_WORKFLOW="${WORKFLOW_REF%@*}"
+          export PUBLISH_WORKFLOW="${PUBLISH_WORKFLOW##*/}"
+          node .github/scripts/npm-packages.mjs plan --out "$RUNNER_TEMP/npm/plan.tsv" --packages "${PACKAGES:-}"
+
+      - name: Build and pack
+        id: pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/npm"
+          root="$PWD"
+          if [[ -f package-lock.json ]]; then
+            npm ci
+          fi
+          count=0
+          : &gt; "$out/publish.tsv"
+          # Every package is built, dependencies first, so the ones that use them compile.
+          while IFS=$'\t' read -r -u 3 dir name version status _; do
+            cd "$root/$dir"
+            if [[ "$dir" != . &amp;&amp; ( -f package-lock.json || -f npm-shrinkwrap.json ) ]]; then
+              npm ci
+            elif [[ ! -f "$root/package-lock.json" ]] &amp;&amp; node -e 'const p = require("./package.json"); process.exit(Object.keys({...p.dependencies, ...p.devDependencies}).length ? 0 : 1)'; then
+              echo "::error::$dir has dependencies but no package-lock.json. Commit one."
+              exit 1
+            fi
+            npm run build --if-present
+            if [[ "$status" == new || "$status" == update ]]; then
+              count=$((count + 1))
+              mkdir -p "$out/files/$count"
+              npm pack --pack-destination "$out/files/$count"
+              files=("$out/files/$count"/*.tgz)
+              printf '%s\t%s\t%s\t%s\n' "$name" "$version" "files/$count/$(basename "${files[0]}")" "$status" &gt;&gt; "$out/publish.tsv"
+            fi
+          done 3&lt; "$out/plan.tsv"
+          echo "count=$count" &gt;&gt; "$GITHUB_OUTPUT"
+
+      - name: Keep the packed files for the publish job
+        if: steps.pack.outputs.count != '0'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-packages
+          path: ${{ runner.temp }}/npm/
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: build
+    # A merge publishes. A manual run publishes only with dry run unticked.
+    if: needs.build.outputs.count != '0' &amp;&amp; (github.event_name == 'push' || inputs.dry_run == false)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: npm
+    permissions:
+      contents: read
+      # Trusted publishing: npm accepts this workflow's identity, so no token is needed.
+      id-token: write
+    steps:
+      - name: Download the packed files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-packages
+          path: ${{ runner.temp }}/npm
+
+      - name: Set up Node.js for npmjs.com
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
+      # npm stage publish needs npm 11.15.0 or later.
+      - name: Make sure npm is new enough
+        shell: bash
+        run: |
+          set -euo pipefail
+          minimum=11.15.0
+          if [[ "$(printf '%s\n' "$minimum" "$(npm --version)" | sort -V | head -n 1)" != "$minimum" ]]; then
+            npm install --global "npm@^$minimum"
+          fi
+          npm --version
+
+      - name: Publish, or stage a first release
+        shell: bash
+        env:
+          # Stage-only token. Used only for a package that is not on npm yet.
+          NPM_STAGE_TOKEN: ${{ secrets.NPM_STAGE_TOKEN }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/npm"
+          on_npm() { [[ "$(curl -sS --retry 4 --retry-delay 5 -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/${1/\//%2F}${2:+/$2}")" == 200 ]]; }
+
+          # Check the token before publishing anything, so a run never stops half way.
+          if awk -F '\t' '$4 == "new" { found = 1 } END { exit !found }' "$out/publish.tsv" &amp;&amp; [[ -z "$NPM_STAGE_TOKEN" ]]; then
+            echo "::error::A package is not on npm yet. Add the NPM_STAGE_TOKEN secret to the npm environment. Nothing was published."
+            exit 1
+          fi
+
+          echo &gt;&gt; "$GITHUB_STEP_SUMMARY"
+          while IFS=$'\t' read -r -u 3 name version file status; do
+            tag=()
+            if [[ "$version" == *-* ]]; then
+              tag=(--tag next)
+            fi
+            if on_npm "$name" "$version"; then
+              echo "$name@$version is already on npm; skipped."
+              continue
+            fi
+            if [[ "$status" == new ]]; then
+              # --ignore-scripts: no package script runs while this job can publish.
+              if ! NODE_AUTH_TOKEN="$NPM_STAGE_TOKEN" npm stage publish "$out/$file" --ignore-scripts "${tag[@]}"; then
+                if on_npm "$name"; then
+                  echo "$name was staged by another run; skipped."
+                  continue
+                fi
+                echo "::error::npm refused to stage $name@$version. Check that NPM_STAGE_TOKEN is a Read and write (stage only) token that covers this package."
+                exit 1
+              fi
+              echo "- Staged $name@$version. On npmjs.com, open the **Staged Packages** tab and click **Approve** (asks for 2FA)." &gt;&gt; "$GITHUB_STEP_SUMMARY"
+            else
+              if ! npm publish "$out/$file" --ignore-scripts "${tag[@]}"; then
+                if on_npm "$name" "$version"; then
+                  echo "$name@$version was published by another run; skipped."
+                  continue
+                fi
+                echo "::error::npm refused $name@$version. If it has no trusted publisher yet, run the npm trust command from the pull request card or the build job's warning."
+                exit 1
+              fi
+              echo "- Published $name@$version." &gt;&gt; "$GITHUB_STEP_SUMMARY"
+            fi
+          done 3&lt; "$out/publish.tsv"<!-- /include --></code></pre>
+            </figure>
+
+            <figure class="code code--tall" data-lang="yaml" data-lines role="tabpanel" id="panel-card" aria-labelledby="tab-card">
+              <figcaption class="code__bar"><span class="code__file">.github/workflows/npm-setup-card.yml</span><span class="code__actions"><a class="code__btn" href="npm/npm-setup-card.yml" download>Download</a><button class="code__btn code__copy" type="button"><span class="label">Copy</span><span class="visually-hidden"> npm-setup-card.yml</span></button></span></figcaption>
+              <pre tabindex="0"><code><!-- include: npm/npm-setup-card.yml -->name: npm setup card
+
+# Put this file at .github/workflows/npm-setup-card.yml.
+# Works out the one-time npm steps a pull request needs, and saves them as data.
+# npm-setup-card-comment.yml checks the data and posts the card on the pull request.
+#
+# No secrets and a read-only token, so it is safe for pull requests from forks.
+# It reads only public data from npmjs.com.
+
+on:
+  pull_request:
+    paths:
+      - '**/package.json'
+      - '.github/scripts/npm-packages.mjs'
+      - '.github/workflows/npm-setup-card.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-setup-card-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  card:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Check each package on npm
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/card"
+          node .github/scripts/npm-packages.mjs card --out "$RUNNER_TEMP/card/card.json"
+
+      - name: Save the card data for the comment workflow
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-setup-card
+          path: ${{ runner.temp }}/card/card.json
+          retention-days: 1
+          if-no-files-found: error<!-- /include --></code></pre>
+            </figure>
+
+            <figure class="code code--tall" data-lang="yaml" data-lines role="tabpanel" id="panel-comment" aria-labelledby="tab-comment">
+              <figcaption class="code__bar"><span class="code__file">.github/workflows/npm-setup-card-comment.yml</span><span class="code__actions"><a class="code__btn" href="npm/npm-setup-card-comment.yml" download>Download</a><button class="code__btn code__copy" type="button"><span class="label">Copy</span><span class="visually-hidden"> npm-setup-card-comment.yml</span></button></span></figcaption>
+              <pre tabindex="0"><code><!-- include: npm/npm-setup-card-comment.yml -->name: npm setup card comment
+
+# Put this file at .github/workflows/npm-setup-card-comment.yml.
+# Posts the card from npm-setup-card.yml as one comment on the pull request,
+# and updates that comment on later pushes.
+#
+# workflow_run runs this file from the default branch with a token that can
+# comment, also for pull requests from forks. A pull request can change what
+# the card workflow saves, so the saved data is not trusted: the card script
+# from the default branch checks it and writes the comment. The repository,
+# workflow file and environment come from here, never from the data. Nothing
+# from the pull request runs here.
+
+on:
+  workflow_run:
+    workflows: [npm setup card]
+    types: [completed]
+
+permissions: {}
+
+# One comment run per branch at a time, so two runs never both post a new comment.
+concurrency:
+  group: npm-setup-card-comment-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request' &amp;&amp; github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    steps:
+      # The default branch, not the pull request.
+      - name: Check out the card script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts/npm-packages.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Download the card data
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-setup-card
+          path: ${{ runner.temp }}/card
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Check the data and write the card
+        shell: bash
+        env:
+          # The publish workflow's file name and environment, for the npm trust command.
+          PUBLISH_WORKFLOW: npm-publish.yml
+          PUBLISH_ENVIRONMENT: npm
+        run: |
+          set -euo pipefail
+          node .github/scripts/npm-packages.mjs render --in "$RUNNER_TEMP/card/card.json" \
+            --out "$RUNNER_TEMP/comment.md" --outputs "$RUNNER_TEMP/comment.out"
+
+      # The run lists the pull request only when it comes from this repository.
+      # For a fork, the pull request is found by its branch. Either way it must
+      # still point at the commit the card was made for.
+      - name: Post or update the comment
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REPO_ID: ${{ github.repository_id }}
+          RUN_PULLS: ${{ toJSON(github.event.workflow_run.pull_requests) }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          card="$RUNNER_TEMP/comment.md"
+          needed="$(sed -n 's/^needed=//p' "$RUNNER_TEMP/comment.out")"
+          if [[ ! "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "The run has no commit SHA." &gt;&amp;2
+            exit 1
+          fi
+          number="$(jq -r --arg sha "$HEAD_SHA" --arg repo "$REPO_ID" \
+            '[.[]? | select(.head.sha == $sha and (.base.repo.id | tostring) == $repo) | .number] | first // empty' &lt;&lt;&lt; "$RUN_PULLS")"
+          if [[ -z "$number" &amp;&amp; -n "$HEAD_OWNER" ]]; then
+            number="$(gh api --method GET "repos/$REPO/pulls" -f state=open -f "head=$HEAD_OWNER:$HEAD_BRANCH" \
+              --jq ".[] | select(.head.sha == \"$HEAD_SHA\") | .number" | head -n 1)"
+          fi
+          if [[ ! "$number" =~ ^[0-9]+$ ]]; then
+            echo "No open pull request points at $HEAD_SHA any more; a newer run will comment."
+            exit 0
+          fi
+          existing="$(gh api --paginate "repos/$REPO/issues/$number/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("&lt;!-- npm-setup-card --&gt;"))) | .id' \
+            | head -n 1)"
+          if [[ -n "$existing" ]]; then
+            gh api --method PATCH "repos/$REPO/issues/comments/$existing" -F "body=@$card" &gt; /dev/null
+          elif [[ "$needed" == true ]]; then
+            gh api "repos/$REPO/issues/$number/comments" -F "body=@$card" &gt; /dev/null
+          fi<!-- /include --></code></pre>
+            </figure>
+
+            <figure class="code code--tall" data-lang="js" data-lines role="tabpanel" id="panel-script" aria-labelledby="tab-script">
+              <figcaption class="code__bar"><span class="code__file">.github/scripts/npm-packages.mjs</span><span class="code__actions"><a class="code__btn" href="npm/npm-packages.mjs" download>Download</a><button class="code__btn code__copy" type="button"><span class="label">Copy</span><span class="visually-hidden"> npm-packages.mjs</span></button></span></figcaption>
+              <pre tabindex="0"><code><!-- include: npm/npm-packages.mjs -->#!/usr/bin/env node
+// Finds the npm packages in this repository and looks each one up on npmjs.com.
+// It reads only public registry data, so it needs no token.
+//
+//   node npm-packages.mjs plan --out plan.tsv [--packages dir1,dir2]
+//   node npm-packages.mjs card --out card.json
+//   node npm-packages.mjs render --in card.json --out card.md --outputs outputs.txt
+//
+// card runs on the pull request and saves only data. render runs in the comment
+// workflow, from the default branch: it checks that data strictly and writes the
+// comment. Repository, workflow file and environment come from the comment side.
+//
+// A package is every package.json that git tracks, except "private": true ones
+// and the ones in test, fixture and example folders. To leave a package out,
+// set "private": true in its package.json.
+//
+// Needs Node 20 or later. Put this file at .github/scripts/npm-packages.mjs.
+
+import { execFileSync } from "node:child_process";
+import { appendFileSync, lstatSync, readFileSync, writeFileSync } from "node:fs";
+import { posix } from "node:path";
+
+const REGISTRY = "https://registry.npmjs.org";
+const PLACEHOLDER = "0.0.0-stage"; // what npm shows for a staged package that is not approved yet
+const SKIP_FOLDERS = new Set(["node_modules", "test", "tests", "__tests__", "fixtures", "examples", "example"]);
+const MARKER = "&lt;!-- npm-setup-card --&gt;";
+
+const args = Object.fromEntries(
+  process.argv.slice(3).reduce((pairs, arg, i, all) =&gt; (arg.startsWith("--") ? [...pairs, [arg.slice(2), all[i + 1] ?? ""]] : pairs), []),
+);
+const repo = process.env.GITHUB_REPOSITORY || args.repo || "";
+const workflow = process.env.PUBLISH_WORKFLOW || args.workflow || "npm-publish.yml";
+const environment = process.env.PUBLISH_ENVIRONMENT ?? args.env ?? "npm";
+
+function fail(message) {
+  console.error(`::error::${message}`);
+  process.exit(1);
+}
+
+// Every package in the repository, dependencies before the packages that use them.
+function findPackages() {
+  const files = execFileSync("git", ["ls-files", "-z", "--", "package.json", "**/package.json"], { encoding: "utf8" })
+    .split("\0")
+    .filter(Boolean);
+  const found = new Map();
+  for (const file of files) {
+    const dir = posix.dirname(file);
+    if (dir.split("/").some((part) =&gt; SKIP_FOLDERS.has(part))) continue;
+    const json = JSON.parse(readFileSync(file, "utf8"));
+    if (json.private === true || !json.name || !json.version) continue;
+    if (found.has(json.name)) fail(`${json.name} is in both ${found.get(json.name).dir} and ${dir}.`);
+    const raw = typeof json.repository === "string" ? json.repository : json.repository?.url || "";
+    const url = raw.replace(/^github:/, "").replace(/^.*github\.com[:/]/i, "").replace(/\.git$/, "").replace(/\/$/, "");
+    const deps = Object.keys({ ...json.dependencies, ...json.optionalDependencies, ...json.peerDependencies });
+    found.set(json.name, { dir, name: json.name, version: json.version, deps, repoOk: url.toLowerCase() === repo.toLowerCase() });
+  }
+  const ordered = [];
+  const state = new Map();
+  const visit = (name, path) =&gt; {
+    if (state.get(name) === "done") return;
+    if (state.get(name) === "busy") fail(`dependency cycle: ${[...path, name].join(" -&gt; ")}`);
+    state.set(name, "busy");
+    for (const dep of found.get(name).deps.filter((d) =&gt; found.has(d)).sort()) visit(dep, [...path, name]);
+    state.set(name, "done");
+    ordered.push(found.get(name));
+  };
+  [...found.keys()].sort().forEach((name) =&gt; visit(name, []));
+  return ordered;
+}
+
+// A registry document, or null when npm has no such package. Asks again when npm is busy.
+async function get(url, accept = "application/json") {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetch(url, { headers: { accept }, signal: AbortSignal.timeout(30000) });
+      if (response.status === 404) return null;
+      if (response.ok) return await response.json();
+      if (![429, 500, 502, 503, 504].includes(response.status) || attempt === 4) fail(`npm answered HTTP ${response.status} for ${url}`);
+    } catch (error) {
+      if (attempt === 4) fail(`could not reach npm for ${url}: ${error.message}`);
+    }
+    await new Promise((resolve) =&gt; setTimeout(resolve, 5000 * attempt));
+  }
+}
+
+const path = (name) =&gt; name.replace("/", "%2F");
+
+// Whether the latest version came from trusted publishing in this repository and workflow file.
+// npm does not show trusted publisher settings, so one added but not used yet looks like none.
+async function trusted(name, latest) {
+  const version = await get(`${REGISTRY}/${path(name)}/${latest}`);
+  if (!version?._npmUser?.trustedPublisher) return false;
+  const attestations = version.dist?.attestations?.url &amp;&amp; (await get(version.dist.attestations.url));
+  for (const item of attestations?.attestations || []) {
+    if (!item.predicateType?.startsWith("https://slsa.dev/provenance/")) continue;
+    const statement = JSON.parse(Buffer.from(item.bundle.dsseEnvelope.payload, "base64").toString());
+    const from = statement.predicate?.buildDefinition?.externalParameters?.workflow;
+    if (from) return String(from.repository).toLowerCase() === `https://github.com/${repo}`.toLowerCase() &amp;&amp; posix.basename(String(from.path)) === workflow;
+  }
+  return true; // A private repository gets no provenance, so the trusted publisher is all there is to check.
+}
+
+// published: this version is on npm. new: the package is not on npm. staged: only a staged first
+// release that nobody approved yet. update: a new version of a package that is on npm.
+async function lookUp(pkg) {
+  const doc = await get(`${REGISTRY}/${path(pkg.name)}`, "application/vnd.npm.install-v1+json");
+  if (!doc) return { ...pkg, status: "new", trust: "-" };
+  const versions = Object.keys(doc.versions || {});
+  if (versions.includes(pkg.version)) return { ...pkg, status: "published", trust: "-" };
+  if (versions.every((v) =&gt; v === PLACEHOLDER)) return { ...pkg, status: "staged", trust: "no" };
+  const latest = doc["dist-tags"]?.latest;
+  return { ...pkg, status: "update", trust: latest &amp;&amp; (await trusted(pkg.name, latest)) ? "yes" : "no" };
+}
+
+async function lookUpAll(packages) {
+  const results = [];
+  for (let i = 0; i &lt; packages.length; i += 8) results.push(...(await Promise.all(packages.slice(i, i + 8).map(lookUp))));
+  return results;
+}
+
+function trustCommand(names) {
+  const flags = `--file ${workflow} --repo ${repo}${environment ? ` --env ${environment}` : ""} --allow-publish --allow-stage-publish --yes`;
+  if (names.length === 1) return `npx --yes "npm@^11.15.0" trust github ${names[0]} ${flags}`;
+  return [`for p in ${names.join(" ")}; do`, `  npx --yes "npm@^11.15.0" trust github "$p" ${flags}`, "  sleep 2", "done"].join("\n");
+}
+
+const NOTE = {
+  published: "already on npm, skipped",
+  new: "not on npm yet: staged, then approve it on npmjs.com",
+  staged: "staged first release waits for approval on npmjs.com, skipped",
+  update: "publishes with trusted publishing",
+};
+
+async function plan() {
+  let packages = findPackages();
+  if (args.packages?.trim()) {
+    const wanted = args.packages.split(",").map((d) =&gt; posix.normalize(d.trim()).replace(/\/$/, "")).filter(Boolean);
+    for (const dir of wanted) if (!packages.some((p) =&gt; p.dir === dir)) fail(`${dir} is not a package folder. Found: ${packages.map((p) =&gt; p.dir).join(", ")}`);
+    packages = packages.map((p) =&gt; (wanted.includes(p.dir) ? p : { ...p, skip: true }));
+  }
+  const checked = await lookUpAll(packages.filter((p) =&gt; !p.skip));
+  const rows = packages.map((p) =&gt; checked.find((c) =&gt; c.name === p.name) || { ...p, status: "not-selected", trust: "-" });
+  if (!rows.length) fail("No npm packages found. Each needs a package.json with a name and a version, and no \"private\": true.");
+  writeFileSync(args.out, rows.map((r) =&gt; [r.dir, r.name, r.version, r.status, r.trust].join("\t")).join("\n") + "\n");
+  const summary = ["## npm", "", "| Package | Folder | Version | What happens |", "| --- | --- | --- | --- |"];
+  for (const r of rows) {
+    let note = NOTE[r.status] || "not selected, only built";
+    if (r.status === "update" &amp;&amp; r.trust === "no") note += ". ⚠️ Run once first: `" + trustCommand([r.name]) + "`";
+    if (!r.repoOk &amp;&amp; ["new", "update"].includes(r.status)) note += `. ⚠️ Set repository.url to https://github.com/${repo}`;
+    summary.push(`| ${r.name} | ${r.dir} | ${r.version} | ${note} |`);
+    if (r.status === "update" &amp;&amp; r.trust === "no")
+      console.log(`::warning::${r.name}: no trusted publisher found for ${workflow}. If npm refuses, run once (asks for 2FA): ${trustCommand([r.name])}`);
+  }
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY || "/dev/stdout", summary.join("\n") + "\n");
+}
+
+// Saves what npm says about each package as data. No text for the comment here:
+// a pull request can change this file, so render() trusts none of it.
+async function card() {
+  const rows = await lookUpAll(findPackages());
+  const packages = rows.map((r) =&gt; ({ name: r.name, version: r.version, dir: r.dir, status: r.status, trust: r.trust, repo_ok: r.repoOk }));
+  writeFileSync(args.out, JSON.stringify({ packages }, null, 2) + "\n");
+  console.log(JSON.stringify({ packages }, null, 2));
+}
+
+// Rules for the card data. Anything else makes the whole card not valid.
+const MAX_BYTES = 65536;
+const MAX_PACKAGES = 200;
+const NAME = /^(?:@[a-z0-9][a-z0-9._~-]*\/[a-z0-9._~-]+|[a-z0-9][a-z0-9._~-]*)$/;
+const VERSION = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+const DIR = /^[A-Za-z0-9._@+-]+(?:\/[A-Za-z0-9._@+-]+)*$/;
+const FIELDS = ["dir", "name", "repo_ok", "status", "trust", "version"];
+const TRUST = { new: ["-"], published: ["-"], staged: ["no"], update: ["yes", "no"] };
+
+function readCard(file) {
+  const stat = lstatSync(file, { throwIfNoEntry: false });
+  if (!stat?.isFile()) throw new Error("no card file");
+  if (stat.size &gt; MAX_BYTES) throw new Error(`card file is over ${MAX_BYTES} bytes`);
+  let data;
+  try {
+    data = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    throw new Error("card file is not JSON"); // the parser's message would quote the file
+  }
+  const isObject = (v) =&gt; v !== null &amp;&amp; typeof v === "object" &amp;&amp; !Array.isArray(v);
+  if (!isObject(data) || Object.keys(data).join() !== "packages") throw new Error("card must have only a packages list");
+  if (!Array.isArray(data.packages) || data.packages.length &gt; MAX_PACKAGES) throw new Error(`packages must be a list of at most ${MAX_PACKAGES}`);
+  const names = new Set();
+  return data.packages.map((p, i) =&gt; {
+    const where = `package ${i + 1}`;
+    if (!isObject(p) || Object.keys(p).sort().join() !== FIELDS.join()) throw new Error(`${where} must have exactly: ${FIELDS.join(", ")}`);
+    if (typeof p.name !== "string" || p.name.length &gt; 214 || !NAME.test(p.name)) throw new Error(`${where} has a name npm does not allow`);
+    if (names.has(p.name)) throw new Error(`${where} repeats a name`);
+    names.add(p.name);
+    if (typeof p.version !== "string" || p.version.length &gt; 64 || !VERSION.test(p.version)) throw new Error(`${where} has a version that is not semver`);
+    if (typeof p.dir !== "string" || p.dir.length &gt; 255) throw new Error(`${where} has a bad folder`);
+    if (p.dir !== "." &amp;&amp; (!DIR.test(p.dir) || p.dir.split("/").some((part) =&gt; part === "." || part === ".."))) throw new Error(`${where} has a bad folder`);
+    if (typeof p.status !== "string" || !Object.hasOwn(TRUST, p.status) || !TRUST[p.status].includes(p.trust)) throw new Error(`${where} has an unknown status or trust value`);
+    if (typeof p.repo_ok !== "boolean") throw new Error(`${where} has a repo_ok that is not true or false`);
+    return { name: p.name, version: p.version, dir: p.dir, status: p.status, trust: p.trust, repoOk: p.repo_ok };
+  });
+}
+
+// Writes the comment from checked card data. Names and folders go in code spans,
+// so they cannot mention anyone or add formatting.
+function render() {
+  let rows;
+  try {
+    rows = readCard(args.in);
+  } catch (error) {
+    console.log(`::warning::The card data was not valid: ${error.message}`);
+    writeFileSync(args.out, [MARKER, "### npm publishing", "", "The card data from this pull request was not valid, so there is no card. See the npm setup card run.", ""].join("\n"));
+    appendFileSync(args.outputs, "needed=true\n");
+    return;
+  }
+  const pick = (...statuses) =&gt; rows.filter((r) =&gt; statuses.includes(r.status));
+  const bold = (list) =&gt; list.map((r) =&gt; `- **\`${r.name}\`** ${r.version}`);
+  const fresh = pick("new");
+  const staged = pick("staged");
+  const trust = [...staged, ...pick("update").filter((r) =&gt; r.trust === "no")];
+  const ready = pick("update").filter((r) =&gt; r.trust === "yes");
+  const badRepo = [...fresh, ...trust, ...ready].filter((r) =&gt; !r.repoOk);
+  const lines = [MARKER, "### npm publishing", ""];
+  if (!fresh.length &amp;&amp; !trust.length &amp;&amp; !badRepo.length)
+    lines.push(ready.length ? "Nothing to set up. Merge to publish." : "Nothing to publish: every version is already on npm.", "");
+  if (fresh.length)
+    lines.push(
+      "**New package. Nothing to do before merge.** After merge, CI stages it. Then on npmjs.com, open the **Staged Packages** tab and click **Approve** (asks for 2FA).",
+      "",
+      ...bold(fresh),
+      "",
+    );
+  if (staged.length)
+    lines.push(
+      "**Approve first.** A staged first release is still waiting. On npmjs.com, open the **Staged Packages** tab and click **Approve** (asks for 2FA). Then run the command below.",
+      "",
+      ...bold(staged),
+      "",
+    );
+  if (trust.length)
+    lines.push(
+      "**Set up trusted publishing, once.** Run this on your computer (asks for 2FA), then merge within 2 days:",
+      "",
+      "```sh",
+      trustCommand(trust.map((r) =&gt; r.name)),
+      "```",
+      "",
+      'Already ran it? Skip this. To check, run `npx --yes "npm@^11.15.0" trust list &lt;package&gt;`.',
+      "",
+    );
+  if (badRepo.length)
+    lines.push(`**Fix package.json.** Set \`repository.url\` to \`https://github.com/${repo}\` in:`, "", ...badRepo.map((r) =&gt; `- \`${r.dir === "." ? "" : `${r.dir}/`}package.json\``), "");
+  if (ready.length) lines.push("**Publishes on merge:**", "", ...bold(ready), "");
+  writeFileSync(args.out, lines.join("\n"));
+  appendFileSync(args.outputs, `needed=${fresh.length + trust.length + badRepo.length + ready.length &gt; 0}\n`);
+  console.log(lines.join("\n"));
+}
+
+const command = { plan, card, render }[process.argv[2]];
+if (!command || !args.out || (process.argv[2] === "render" &amp;&amp; !(args.in &amp;&amp; args.outputs)))
+  fail("usage: npm-packages.mjs plan --out FILE [--packages dirs] | card --out FILE | render --in FILE --out FILE --outputs FILE");
+if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) fail("set GITHUB_REPOSITORY (owner/repo) or pass --repo.");
+await command();<!-- /include --></code></pre>
+            </figure>
+          </div>
+        </section>
+
+        <section class="step" id="token" aria-labelledby="token-h">
+          <div class="step__num" aria-hidden="true">2</div>
+          <h2 id="token-h"><span class="visually-hidden">Step 2: </span>Add the token</h2>
+          <p>A stage-only token. It can stage a new package, but it can never publish one by itself.</p>
+
+          <h3>On npmjs.com</h3>
+          <ol>
+            <li>Click your profile picture, then <strong>Access Tokens</strong>, then <strong>Generate New Token</strong>.</li>
+            <li><strong>Token name</strong>: for example <code>github-stage</code>. Leave <strong>Bypass two-factor authentication</strong> unticked.</li>
+            <li><strong>Permissions</strong>: <strong>Read and write (stage only)</strong>.</li>
+            <li><strong>Select Packages</strong>: <strong>Only select packages and scopes</strong>, then pick your scope. For a new package without a scope, <strong>All Packages</strong>.</li>
+            <li><strong>Expiration</strong>: pick a date. Click <strong>Generate Token</strong> and copy it.</li>
+          </ol>
+
+          <h3>On GitHub, in your repository</h3>
+          <ol>
+            <li><strong>Settings</strong>, then <strong>Environments</strong>, then <strong>New environment</strong>. Name it <code>npm</code> and click <strong>Configure environment</strong>.</li>
+            <li>Click <strong>Add environment secret</strong>. Name: <code>NPM_STAGE_TOKEN</code>. Value: the token. Click <strong>Add secret</strong>.</li>
+          </ol>
+        </section>
+
+        <section class="step step--flow" id="flow" aria-labelledby="flow-h">
+          <div class="step__num" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 4v16M6 14l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <h2 id="flow-h">How a release goes</h2>
+          <figure class="flow">
+            <div class="flow__tile">
+              <ol class="flow__trunk">
+                <li class="fnode fnode--you"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V10a3 3 0 0 0-3-3h-4M13 4.5 10.5 7 13 9.5"/></svg><span class="fnode__text"><b>Open a pull request</b><small>New package or version bump</small></span><span class="fnode__who">You</span></li>
+                <li class="fnode"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="15" rx="3"/><path d="M7 9h10M7 13h6"/></svg><span class="fnode__text"><b>The publishing card shows up</b><small>It says which path each package takes</small></span><span class="fnode__who">CI</span></li>
+              </ol>
+              <div class="flow__fork">
+                <ol class="flow__branch" aria-label="First release">
+                  <li class="fnode fnode--tag">First release</li>
+                  <li class="fnode"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M6 7.5v9M6 7.5c0 4 4 4.5 9.5 4.5"/></svg><span class="fnode__text"><b>Merge</b><small>CI stages it with the token</small></span><span class="fnode__who">CI</span></li>
+                  <li class="fnode fnode--you"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="fnode__text"><b>Approve on npmjs.com</b><small>Profile → Staged Packages → Approve (2FA)</small></span><span class="fnode__who">You</span></li>
+                </ol>
+                <ol class="flow__branch" aria-label="Next release">
+                  <li class="fnode fnode--tag">Next release</li>
+                  <li class="fnode fnode--you"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="12" r="3.5"/><path d="M11.5 12H21M17 12v3M20 12v3"/></svg><span class="fnode__text"><b>Run the trust command once</b><small>See it on your publishing card (2FA)</small></span><span class="fnode__who">You</span></li>
+                  <li class="fnode"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M6 7.5v9M6 7.5c0 4 4 4.5 9.5 4.5"/></svg><span class="fnode__text"><b>Merge</b><small>Within 2 days, or the trust setup expires. <a href="https://docs.npmjs.com/trusted-publishers#trusted-publisher-configuration-expiry">npm docs</a></small></span><span class="fnode__who">CI</span></li>
+                </ol>
+              </div>
+              <ol class="flow__end">
+                <li class="fnode"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12 4 7.5"/></svg><span class="fnode__text"><b>Published</b><small>Every later merge publishes by itself, no token. Run by hand: Actions → Publish to npm → Run workflow, untick Dry run</small></span><span class="fnode__who">CI</span></li>
+              </ol>
+            </div>
+          </figure>
+        </section>
+      </div>
+
+      <p class="sources-line" id="sources">Sources:
+        <a href="https://docs.npmjs.com/creating-and-viewing-access-tokens">npm tokens</a> ·
+        <a href="https://docs.npmjs.com/about-access-tokens">stage-only tokens</a> ·
+        <a href="https://docs.npmjs.com/staged-publishing">staged publishing</a> ·
+        <a href="https://docs.npmjs.com/cli/v11/commands/npm-trust">npm trust</a> ·
+        <a href="https://docs.npmjs.com/trusted-publishers">trusted publishing</a> ·
+        <a href="https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments">GitHub environments</a> ·
+        <a href="https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets">GitHub secrets</a> ·
+        <a href="https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow">manual runs</a> ·
+        <a href="https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows">workflow_run</a>
+      </p>
+      <p class="checked">Last checked: 2026-12-19</p>
+    </article>
+  </div>
+  </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer__inner">
+    <a class="wordmark" href="../index.html"><span>flow<span class="wordmark__b">shelf</span></span></a>
+    <p>Ready CI files for publishing packages. Tab design from <a href="https://rareui.com">Rare UI</a>.</p>
+  </div>
+</footer>
+</body>
+</html>

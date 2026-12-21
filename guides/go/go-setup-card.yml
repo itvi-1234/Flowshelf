@@ -1,0 +1,55 @@
+name: Go release card
+
+# Put this file at .github/workflows/go-setup-card.yml.
+# For each module whose VERSION file a pull request changes, works out the tag
+# the merge will push and checks it, and saves the result as JSON data.
+# go-setup-card-comment.yml checks the data and posts the card on the pull request.
+#
+# No secrets and a read-only token, so it is safe for pull requests from forks.
+# A pull request can change this file, so the comment workflow never trusts the
+# data: it accepts only plain names, versions and fixed codes.
+
+on:
+  pull_request:
+    paths:
+      - '**/VERSION'
+      - '**/go.mod'
+      - '.github/scripts/go-modules.py'
+      - '.github/workflows/go-setup-card.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-setup-card-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  card:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # All history and tags, to see which tags exist.
+      - name: Check out the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check each changed module
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/card"
+          python3 .github/scripts/go-modules.py card --base "$BASE_SHA" --out "$RUNNER_TEMP/card/card.json"
+
+      - name: Save the data for the comment workflow
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go-setup-card
+          path: ${{ runner.temp }}/card/
+          retention-days: 1
+          if-no-files-found: error

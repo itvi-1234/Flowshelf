@@ -1,0 +1,946 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publish to PyPI · flowshelf</title>
+<meta name="description" content="Ready GitHub Actions files that publish Python packages to PyPI: copy four files, add a trusted publisher, merge.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#07080b">
+<script>
+  // Pick the theme before the page paints: ?theme= (not saved), then the saved choice, then the system setting.
+  (function () {
+    var d = document.documentElement, q = null, saved = null;
+    try { q = new URLSearchParams(location.search).get('theme'); } catch (e) {}
+    try { saved = localStorage.getItem('tp-theme'); } catch (e) {}
+    d.dataset.theme = q === 'light' || q === 'dark' ? q
+      : saved === 'light' || saved === 'dark' ? saved
+      : window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    d.classList.add('js');
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=JetBrains+Mono:wght@400..600&amp;display=swap">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/diagrams/diagrams.js" defer></script>
+<script src="../assets/site.js" defer></script>
+<script src="../assets/gooey-tabs.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <div class="wrap topbar__inner">
+    <a class="wordmark" href="../index.html"><span>flow<span class="wordmark__b">shelf</span></span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="npm.html" class="is-current">Get started</a>
+      <a href="../builder.html">Builder</a>
+    </nav>
+    <div class="topbar__end">
+      <button class="theme-toggle" type="button" aria-label="Switch theme">
+        <svg class="i-moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1Z"/></svg>
+        <svg class="i-sun" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.4M8 13.1v1.4M1.5 8h1.4M13.1 8h1.4M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap shell">
+<details class="sidebar" open>
+  <summary>Menu</summary>
+  <nav class="sidebar__inner" aria-label="Registries">
+    <p class="sidebar__title">Registries</p>
+    <ul>
+      <li><a href="npm.html">npm</a></li>
+      <li><a href="pypi.html" class="is-page" aria-current="page">PyPI</a>
+        <ol>
+              <li><a href="#files">1. Add the files</a></li>
+              <li><a href="#setup">2. Set up once</a></li>
+              <li><a href="#flow">How a release goes</a></li>
+        </ol>
+      </li>
+      <li><a href="maven.html">Maven Central</a></li>
+      <li><a href="crates.html">crates.io</a></li>
+      <li><a href="go.html">Go modules</a></li>
+    </ul>
+  </nav>
+</details>
+  <div class="shell__main">
+  <div class="guide-top">
+    <div class="frame frame--guide">
+      <canvas class="dither" aria-hidden="true"></canvas>
+      <div class="panel">
+        <div class="guide-head">
+          <div>
+            <p class="eyebrow crumbs"><a href="../index.html#registries">Registries</a> / PyPI</p>
+            <h1>Publish to PyPI</h1>
+            <p class="lead">Copy four files, add a trusted publisher, merge. No token.</p>
+          </div>
+          <div class="tile" data-diagram="pypi"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout">
+
+    <article class="content">
+      <div class="steps steps--page">
+
+        <section class="step" id="files" aria-labelledby="files-h">
+          <div class="step__num" aria-hidden="true">1</div>
+          <h2 id="files-h"><span class="visually-hidden">Step 1: </span>Add the files</h2>
+          <p>Put these four files in your repository and merge them into your default branch.</p>
+
+          <div class="filetabs">
+            <div class="filetabs__list" role="tablist" aria-label="Files">
+              <button class="filetabs__tab" type="button" role="tab" id="tab-publish" aria-controls="panel-publish" aria-selected="true">pypi-publish.yml</button>
+              <button class="filetabs__tab" type="button" role="tab" id="tab-card" aria-controls="panel-card" aria-selected="false" tabindex="-1">pypi-setup-card.yml</button>
+              <button class="filetabs__tab" type="button" role="tab" id="tab-comment" aria-controls="panel-comment" aria-selected="false" tabindex="-1">pypi-setup-card-comment.yml</button>
+              <button class="filetabs__tab" type="button" role="tab" id="tab-script" aria-controls="panel-script" aria-selected="false" tabindex="-1">pypi-packages.py</button>
+            </div>
+
+            <figure class="code code--tall" data-lang="yaml" data-lines role="tabpanel" id="panel-publish" aria-labelledby="tab-publish">
+              <figcaption class="code__bar"><span class="code__file">.github/workflows/pypi-publish.yml</span><span class="code__actions"><a class="code__btn" href="pypi/pypi-publish.yml" download>Download</a><button class="code__btn code__copy" type="button"><span class="label">Copy</span><span class="visually-hidden"> pypi-publish.yml</span></button></span></figcaption>
+              <pre tabindex="0"><code><!-- include: pypi/pypi-publish.yml -->name: Publish to PyPI
+
+# Put this file at .github/workflows/pypi-publish.yml and keep the name:
+# PyPI trusts one workflow file name.
+# Needs .github/scripts/pypi-packages.py.
+# For pure Python packages: each one is built into one sdist and one wheel.
+#
+# Merge a version bump: new versions publish by themselves.
+# Run it by hand (Actions tab): dry run is on by default.
+#
+# Trusted publishing: no token. Each project needs a trusted publisher on
+# pypi.org for this file and the pypi environment. A new project needs a
+# pending publisher; the pull request card gives the values.
+# PyPI makes one new project per run: with more, the others wait for a later run.
+
+on:
+  push:
+    # Your default branch. Other branches never publish.
+    branches: [main, master]
+    # A version set outside pyproject.toml (dynamic): run it by hand after the bump.
+    paths: ['**/pyproject.toml']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: build and check, publish nothing'
+        type: boolean
+        default: true
+      packages:
+        description: 'Package folders, comma-separated (for example packages/core,packages/cli). Empty means all.'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+# One publish at a time. A running publish is never cancelled.
+# Dry runs queue on their own, so a manual dry run never pushes a waiting merge run out of the queue.
+concurrency:
+  group: pypi-publish-${{ (github.event_name == 'workflow_dispatch' &amp;&amp; inputs.dry_run) &amp;&amp; 'dry-run' || 'release' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and check
+    # Only the default branch publishes.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      count: ${{ steps.build.outputs.count }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
+
+      - name: Install the build tools
+        run: python -m pip install --disable-pip-version-check build twine
+
+      - name: Look each package up on PyPI
+        shell: bash
+        env:
+          PACKAGES: ${{ inputs.packages }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          # The publish job's environment. '' when it has none.
+          PUBLISH_ENVIRONMENT: pypi
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pypi"
+          # This file's name, to match uploads on PyPI.
+          PUBLISH_WORKFLOW="${WORKFLOW_REF%@*}"
+          export PUBLISH_WORKFLOW="${PUBLISH_WORKFLOW##*/}"
+          python .github/scripts/pypi-packages.py plan --out "$RUNNER_TEMP/pypi/plan.tsv" --packages "${PACKAGES:-}"
+
+      - name: Build and check
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/pypi"
+          mkdir -p "$out/dist"
+          count=0
+          new=0
+          n=0
+          : &gt; "$out/publish.tsv"
+          : &gt; "$out/later.tsv"
+          while IFS=$'\t' read -r -u 3 dir name _ status _; do
+            if [[ "$status" != new &amp;&amp; "$status" != update ]]; then
+              continue
+            fi
+            n=$((n + 1))
+            python -m build --outdir "$out/build/$n" "$dir"
+            twine check --strict "$out/build/$n"/*
+            # The version from the built files, looked up on PyPI once more.
+            line="$(python .github/scripts/pypi-packages.py built --dir "$out/build/$n" --name "$name")"
+            IFS=$'\t' read -r name version status &lt;&lt;&lt; "$line"
+            if [[ "$status" == published ]]; then
+              echo "$name $version is already on PyPI; skipped."
+              continue
+            fi
+            # PyPI turns one pending publisher into a project per run, so only the first new project goes.
+            if [[ "$status" == new ]]; then
+              new=$((new + 1))
+              if ((new &gt; 1)); then
+                echo "::warning::$name $version skipped: one new project per run. Add its pending publisher on pypi.org, then run this workflow again (untick Dry run) to publish it."
+                printf '%s\t%s\n' "$name" "$version" &gt;&gt; "$out/later.tsv"
+                continue
+              fi
+            fi
+            mv "$out/build/$n"/* "$out/dist/"
+            printf '%s\t%s\t%s\n' "$name" "$version" "$status" &gt;&gt; "$out/publish.tsv"
+            count=$((count + 1))
+          done 3&lt; "$out/plan.tsv"
+          {
+            echo
+            echo "To publish: $count package(s)."
+            awk -F '\t' '{ print "- " $1 " " $2 ($3 == "new" ? " (new project)" : "") }' "$out/publish.tsv"
+            if [[ -s "$out/later.tsv" ]]; then
+              echo
+              echo "Skipped: one new project per run. Add the next pending publisher on pypi.org, then run this workflow again (untick Dry run) to publish the next one."
+              awk -F '\t' '{ print "- " $1 " " $2 " (new project)" }' "$out/later.tsv"
+            fi
+          } &gt;&gt; "$GITHUB_STEP_SUMMARY"
+          echo "count=$count" &gt;&gt; "$GITHUB_OUTPUT"
+
+      - name: Keep the built files for the publish job
+        if: steps.build.outputs.count != '0'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pypi-dist
+          path: ${{ runner.temp }}/pypi/dist/
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: build
+    # A merge publishes. A manual run publishes only with dry run unticked.
+    if: needs.build.outputs.count != '0' &amp;&amp; (github.event_name == 'push' || inputs.dry_run == false)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: pypi
+    permissions:
+      contents: read
+      # Trusted publishing: PyPI accepts this workflow's identity, so no token is stored.
+      id-token: write
+    steps:
+      - name: Download the built files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pypi-dist
+          path: dist/
+
+      - name: Upload to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/
+          # A file that PyPI already has is skipped, so a second run does not fail.
+          skip-existing: true<!-- /include --></code></pre>
+            </figure>
+
+            <figure class="code code--tall" data-lang="yaml" data-lines role="tabpanel" id="panel-card" aria-labelledby="tab-card">
+              <figcaption class="code__bar"><span class="code__file">.github/workflows/pypi-setup-card.yml</span><span class="code__actions"><a class="code__btn" href="pypi/pypi-setup-card.yml" download>Download</a><button class="code__btn code__copy" type="button"><span class="label">Copy</span><span class="visually-hidden"> pypi-setup-card.yml</span></button></span></figcaption>
+              <pre tabindex="0"><code><!-- include: pypi/pypi-setup-card.yml -->name: PyPI setup card
+
+# Put this file at .github/workflows/pypi-setup-card.yml.
+# Looks up each package on PyPI and saves the result as data, not text.
+# pypi-setup-card-comment.yml checks the data and posts the card on the pull request.
+#
+# No secrets and a read-only token, so it is safe for pull requests from forks.
+# It reads only public data from pypi.org, and runs no code from the packages.
+
+on:
+  pull_request:
+    paths:
+      - '**/pyproject.toml'
+      - '.github/scripts/pypi-packages.py'
+      - '.github/workflows/pypi-setup-card.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pypi-setup-card-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  card:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
+
+      - name: Check each package on PyPI
+        shell: bash
+        env:
+          # The publish workflow's file name and environment, to find its uploads on PyPI.
+          PUBLISH_WORKFLOW: pypi-publish.yml
+          PUBLISH_ENVIRONMENT: pypi
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/card"
+          python .github/scripts/pypi-packages.py card --out "$RUNNER_TEMP/card/card.json"
+
+      - name: Save the card data for the comment workflow
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pypi-setup-card
+          path: ${{ runner.temp }}/card/card.json
+          retention-days: 1
+          if-no-files-found: error<!-- /include --></code></pre>
+            </figure>
+
+            <figure class="code code--tall" data-lang="yaml" data-lines role="tabpanel" id="panel-comment" aria-labelledby="tab-comment">
+              <figcaption class="code__bar"><span class="code__file">.github/workflows/pypi-setup-card-comment.yml</span><span class="code__actions"><a class="code__btn" href="pypi/pypi-setup-card-comment.yml" download>Download</a><button class="code__btn code__copy" type="button"><span class="label">Copy</span><span class="visually-hidden"> pypi-setup-card-comment.yml</span></button></span></figcaption>
+              <pre tabindex="0"><code><!-- include: pypi/pypi-setup-card-comment.yml -->name: PyPI setup card comment
+
+# Put this file at .github/workflows/pypi-setup-card-comment.yml.
+# Posts the card for pypi-setup-card.yml as one comment on the pull request,
+# and updates that comment on later pushes.
+#
+# workflow_run runs this file from the default branch with a token that can
+# comment, also for pull requests from forks. It checks nothing out and runs
+# nothing from the pull request. A pull request can change the card workflow,
+# so its data is checked here and only names, versions and fixed words are
+# used. The repository, workflow file and environment come from this file.
+
+on:
+  workflow_run:
+    workflows: [PyPI setup card]
+    types: [completed]
+
+permissions: {}
+
+# One comment run per branch at a time, so two runs never both post a new comment.
+concurrency:
+  group: pypi-setup-card-comment-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request' &amp;&amp; github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - name: Download the card data
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pypi-setup-card
+          path: ${{ runner.temp }}/card-data
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      # Data that does not pass every check gives a short note instead of a card.
+      - name: Check the data and write the card
+        id: card
+        shell: python3 {0}
+        env:
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          # The publish workflow's file name and environment, for the trusted publisher.
+          PUBLISH_WORKFLOW: pypi-publish.yml
+          PUBLISH_ENVIRONMENT: pypi
+        run: |
+          import json, os, re
+
+          MARKER = "&lt;!-- pypi-setup-card --&gt;"
+          PYPI = "https://pypi.org"
+          MAX_BYTES = 64 * 1024
+          MAX_PACKAGES = 200
+          # Project names: ASCII letters, digits, ., _ and -, starting and ending with a letter or digit.
+          NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]{0,198}[A-Za-z0-9])?")
+          # A version as Python packaging reads it, or "dynamic" (known only after the build).
+          VERSION = re.compile(r"""
+              v?(?:[0-9]+!)?[0-9]+(?:\.[0-9]+)*
+              (?:[-_.]?(?:a|b|c|rc|alpha|beta|pre|preview)[-_.]?[0-9]*)?
+              (?:-[0-9]+|[-_.]?(?:post|rev|r)[-_.]?[0-9]*)?
+              (?:[-_.]?dev[-_.]?[0-9]*)?
+              (?:\+[a-z0-9]+(?:[-_.][a-z0-9]+)*)?
+          """, re.VERBOSE | re.IGNORECASE | re.ASCII)
+          FOLDER = re.compile(r"[A-Za-z0-9._-]{1,100}")
+          TRUST = {"new": {"-"}, "published": {"-"}, "update": {"yes", "no"}}
+          FIELDS = {"name", "version", "path", "state", "trust"}
+
+          repo = os.environ["REPO"]
+          workflow = os.environ["PUBLISH_WORKFLOW"]
+          environment = os.environ["PUBLISH_ENVIRONMENT"]
+          temp = os.environ["RUNNER_TEMP"]
+
+
+          class Bad(Exception):
+              pass
+
+
+          def unique_keys(pairs):
+              keys = [k for k, _ in pairs]
+              if len(keys) != len(set(keys)):
+                  raise Bad("a key is there twice")
+              return dict(pairs)
+
+
+          def good_path(path):
+              parts = path.split("/")
+              return path == "." or (len(path) &lt;= 300 and all(FOLDER.fullmatch(p) and p not in (".", "..") for p in parts))
+
+
+          def normalize(name):
+              return re.sub(r"[-_.]+", "-", name).lower()
+
+
+          def load():
+              """The packages in the data, or Bad. Error text never holds values from the data."""
+              fd = os.open(os.path.join(temp, "card-data", "card.json"), os.O_RDONLY | os.O_NOFOLLOW)
+              with os.fdopen(fd, "rb") as f:
+                  raw = f.read(MAX_BYTES + 1)
+              if len(raw) &gt; MAX_BYTES:
+                  raise Bad("the data is too big")
+              data = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_keys)
+              if not isinstance(data, dict) or set(data) != {"packages"} or not isinstance(data["packages"], list):
+                  raise Bad("the data must be an object with only a packages list")
+              packages = data["packages"]
+              if len(packages) &gt; MAX_PACKAGES:
+                  raise Bad("too many packages")
+              seen = set()
+              for i, p in enumerate(packages, 1):
+                  if not isinstance(p, dict) or set(p) != FIELDS or not all(isinstance(v, str) for v in p.values()):
+                      raise Bad(f"package {i}: wrong fields")
+                  if not NAME.fullmatch(p["name"]):
+                      raise Bad(f"package {i}: name is not a PyPI project name")
+                  if len(p["version"]) &gt; 64 or not (p["version"] == "dynamic" or VERSION.fullmatch(p["version"])):
+                      raise Bad(f"package {i}: version is not a Python package version")
+                  if not good_path(p["path"]):
+                      raise Bad(f"package {i}: path is not a plain folder path")
+                  if p["trust"] not in TRUST.get(p["state"], ()):
+                      raise Bad(f"package {i}: unknown state or trust")
+                  if normalize(p["name"]) in seen:
+                      raise Bad(f"package {i}: name is there twice")
+                  seen.add(normalize(p["name"]))
+              # The same order as the publish workflow: by folder.
+              return sorted(packages, key=lambda p: p["path"])
+
+
+          def render(packages):
+              fresh = [p for p in packages if p["state"] == "new"]
+              trust = [p for p in packages if p["state"] == "update" and p["trust"] == "no"]
+              ready = [p for p in packages if p["state"] == "update" and p["trust"] == "yes"]
+              owner, repository = repo.split("/", 1)
+
+              def bold(items):
+                  return [f"- **`{p['name']}`** {'(version from the build)' if p['version'] == 'dynamic' else p['version']}"
+                          for p in items]
+
+              def fields(project):
+                  return [
+                      "| Field | Value |",
+                      "| --- | --- |",
+                      *([f"| PyPI Project Name | {project} |"] if project else []),
+                      f"| Owner | {owner} |",
+                      f"| Repository name | {repository} |",
+                      f"| Workflow name | {workflow} |",
+                      f"| Environment name | {environment or '(leave empty)'} |",
+                  ]
+
+              lines = [MARKER, "### PyPI publishing", ""]
+              if not fresh and not trust:
+                  done = "Nothing to publish: every version is already on PyPI."
+                  lines += ["Nothing to set up. Merge to publish." if ready else done, ""]
+              if fresh:
+                  lines += [
+                      "**New project: add a pending publisher before merge.** On pypi.org, open "
+                      f"[Publishing]({PYPI}/manage/account/publishing/) in your account, pick **GitHub**, "
+                      "fill in these values and click **Add**. One for each project:",
+                      "",
+                      *bold(fresh),
+                      "",
+                      *fields(" / ".join(f"`{p['name']}`" for p in fresh) + (" (one each)" if len(fresh) &gt; 1 else "")),
+                      "",
+                  ]
+                  if len(fresh) &gt; 1:
+                      first = f"`{fresh[0]['name']}`"
+                      lines += [
+                          "**One new project per run.** PyPI makes one new project each time the publish workflow "
+                          f"runs, so a merge publishes **{first}** and skips the other new ones. Add the pending "
+                          f"publisher for **{first}** now. When it is on PyPI, add the next one and run "
+                          "**Publish to PyPI** again (Actions tab, untick **Dry run**). Repeat for each new project.",
+                          "",
+                      ]
+                  lines += ["It does not reserve the name: merge soon after.", ""]
+              if trust:
+                  lines += [
+                      "**Already on PyPI: add a trusted publisher before merge.** No upload from this workflow was found. "
+                      "On pypi.org, open **Your projects**, then **Manage**, then **Publishing**. Pick **GitHub**, "
+                      "fill in these values and click **Add**:",
+                      "",
+                      *[f"- **`{p['name']}`**: [publishing settings]({PYPI}/manage/project/{normalize(p['name'])}/settings/publishing/)"
+                        for p in trust],
+                      "",
+                      *fields(None),
+                      "",
+                      "Already added? Skip this.",
+                      "",
+                  ]
+              if ready:
+                  lines += ["**Publishes on merge:**", "", *bold(ready), ""]
+              return "\n".join(lines), bool(fresh or trust or ready)
+
+
+          try:
+              text, needed = render(load())
+          except (Bad, OSError, ValueError, RecursionError) as error:
+              reason = str(error) if isinstance(error, Bad) else type(error).__name__
+              print(f"The card data is not valid: {reason}")
+              run = os.environ.get("RUN_URL", "")
+              see = f" See the [card run]({run})." if re.fullmatch(r"https://[A-Za-z0-9./_-]+", run) else ""
+              text = "\n".join([MARKER, "### PyPI publishing", "", f"The card data was not valid, so there is no card.{see}", ""])
+              needed = True
+          os.makedirs(os.path.join(temp, "comment"), exist_ok=True)
+          with open(os.path.join(temp, "comment", "card.md"), "w", encoding="utf-8") as out:
+              out.write(text)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"needed={'true' if needed else 'false'}\n")
+
+      # A pull request from the same repository is listed on the run. One from a
+      # fork is not, so it is found by its branch. Either way it must still be
+      # open and point at the commit the card was made for.
+      - name: Post or update the comment
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REPO_ID: ${{ github.repository_id }}
+          PULL_REQUESTS: ${{ toJSON(github.event.workflow_run.pull_requests) }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          NEEDED: ${{ steps.card.outputs.needed }}
+        run: |
+          set -euo pipefail
+          card="$RUNNER_TEMP/comment/card.md"
+          if [[ ! "$HEAD_SHA" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ || ! "$REPO_ID" =~ ^[0-9]+$ ]]; then
+            echo "The run has an unexpected commit or repository id." &gt;&amp;2
+            exit 1
+          fi
+          number="$(jq -r --arg sha "$HEAD_SHA" --argjson id "$REPO_ID" \
+            'first(.[]? | select(.head.sha == $sha and .base.repo.id == $id) | .number) // empty' &lt;&lt;&lt; "$PULL_REQUESTS")"
+          if [[ -n "$number" ]]; then
+            number="$(gh api "repos/$REPO/pulls/$number" \
+              --jq "select(.state == \"open\" and .head.sha == \"$HEAD_SHA\") | .number")"
+          else
+            number="$(gh api --method GET "repos/$REPO/pulls" -f state=open -f "head=$HEAD_OWNER:$HEAD_BRANCH" \
+              --jq ".[] | select(.head.sha == \"$HEAD_SHA\") | .number" | head -n 1)"
+          fi
+          if [[ -z "$number" ]]; then
+            echo "No open pull request points at $HEAD_SHA any more; a newer run will comment."
+            exit 0
+          fi
+          existing="$(gh api --paginate "repos/$REPO/issues/$number/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("&lt;!-- pypi-setup-card --&gt;"))) | .id' \
+            | head -n 1)"
+          if [[ -n "$existing" ]]; then
+            gh api --method PATCH "repos/$REPO/issues/comments/$existing" -F "body=@$card" &gt; /dev/null
+          elif [[ "$NEEDED" == true ]]; then
+            gh api "repos/$REPO/issues/$number/comments" -F "body=@$card" &gt; /dev/null
+          fi<!-- /include --></code></pre>
+            </figure>
+
+            <figure class="code code--tall" data-lang="python" data-lines role="tabpanel" id="panel-script" aria-labelledby="tab-script">
+              <figcaption class="code__bar"><span class="code__file">.github/scripts/pypi-packages.py</span><span class="code__actions"><a class="code__btn" href="pypi/pypi-packages.py" download>Download</a><button class="code__btn code__copy" type="button"><span class="label">Copy</span><span class="visually-hidden"> pypi-packages.py</span></button></span></figcaption>
+              <pre tabindex="0"><code><!-- include: pypi/pypi-packages.py -->#!/usr/bin/env python3
+"""Find the Python packages in this repository and look each one up on PyPI.
+
+It reads only public PyPI data, so it needs no token.
+
+  python pypi-packages.py plan --out plan.tsv [--packages dir1,dir2]
+  python pypi-packages.py built --dir DIR --name NAME
+  python pypi-packages.py card --out card.json
+
+A package is every pyproject.toml that git tracks and that has a [project]
+name, except the ones in test, fixture and example folders. To leave a package
+out, give it the classifier "Private :: Do Not Upload".
+
+Needs Python 3.11 or later. Put this file at .github/scripts/pypi-packages.py.
+"""
+
+from __future__ import annotations
+
+import email.parser
+import json
+import os
+import re
+import subprocess
+import sys
+import tarfile
+import time
+import tomllib
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path, PurePosixPath
+
+PYPI = "https://pypi.org"
+SKIP_FOLDERS = {"test", "tests", "fixtures", "examples", "example", "node_modules"}
+
+
+def fail(message: str) -&gt; None:
+    print(f"::error::{message}", file=sys.stderr)
+    sys.exit(1)
+
+
+def option(name: str, default: str | None = None) -&gt; str | None:
+    argv = sys.argv[2:]
+    if f"--{name}" in argv:
+        index = argv.index(f"--{name}")
+        return argv[index + 1] if index + 1 &lt; len(argv) else ""
+    return default
+
+
+REPO = os.environ.get("GITHUB_REPOSITORY") or option("repo", "")
+WORKFLOW = os.environ.get("PUBLISH_WORKFLOW") or option("workflow", "pypi-publish.yml")
+ENVIRONMENT = os.environ.get("PUBLISH_ENVIRONMENT", option("env", "pypi"))
+
+
+def normalize(name: str) -&gt; str:
+    """The name PyPI uses in its URLs."""
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def find_packages() -&gt; list[dict]:
+    """Every package in the repository, sorted by folder."""
+    files = subprocess.run(
+        ["git", "ls-files", "-z", "--", "pyproject.toml", "**/pyproject.toml"],
+        check=True, capture_output=True, text=True,
+    ).stdout.split("\0")
+    found: dict[str, dict] = {}
+    for file in filter(None, files):
+        folder = str(PurePosixPath(file).parent)
+        if SKIP_FOLDERS &amp; set(folder.split("/")):
+            continue
+        try:
+            project = tomllib.loads(Path(file).read_text(encoding="utf-8")).get("project") or {}
+        except tomllib.TOMLDecodeError as error:
+            fail(f"{file} is not valid TOML: {error}")
+        name = project.get("name")
+        if not isinstance(name, str) or not name:
+            continue
+        if any(str(c).startswith("Private ::") for c in project.get("classifiers", [])):
+            continue
+        if "version" in project:
+            version = str(project["version"])
+        elif "version" in project.get("dynamic", []):
+            version = "dynamic"  # known only after the build
+        else:
+            fail(f"{file} has no version. Set [project] version, or list it in [project] dynamic.")
+        if normalize(name) in found:
+            fail(f"{name} is in both {found[normalize(name)]['dir']} and {folder}.")
+        found[normalize(name)] = {"dir": folder, "name": name, "version": version}
+    return sorted(found.values(), key=lambda p: p["dir"])
+
+
+def get(path: str, soft: bool = False, accept: str = "application/json") -&gt; dict | None:
+    """A PyPI JSON document, or None when PyPI has no such page. Asks again when PyPI is busy.
+    With soft, an error also gives None instead of stopping the run."""
+    url = PYPI + path
+    request = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": "pypi-packages"})
+    for attempt in range(1, 5):
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                return None
+            if error.code not in (429, 500, 502, 503, 504) or attempt == 4:
+                if soft:
+                    return None
+                fail(f"PyPI answered HTTP {error.code} for {url}")
+        except (urllib.error.URLError, TimeoutError) as error:
+            if attempt == 4:
+                if soft:
+                    return None
+                fail(f"could not reach PyPI for {url}: {error}")
+        time.sleep(5 * attempt)
+    return None
+
+
+def quote(*parts: str) -&gt; str:
+    return "/".join(urllib.parse.quote(part, safe="") for part in parts)
+
+
+def empty_project(name: str) -&gt; bool:
+    """Whether PyPI has the project with no files yet. A run whose upload failed can leave one:
+    PyPI made the project from a pending publisher. It has a simple page, but no JSON page."""
+    return get(f"/simple/{quote(name)}/", accept="application/vnd.pypi.simple.v1+json") is not None
+
+
+def trusted(name: str, project: dict) -&gt; bool:
+    """Whether the latest release was uploaded by trusted publishing from this repository and workflow file.
+
+    PyPI shows this only through the attestations of a file. A trusted publisher that was added
+    but not used yet, or one used without attestations, looks the same as none.
+    The publisher's environment must be empty (any) or the one the publish job uses.
+    """
+    version = (project.get("info") or {}).get("version")
+    for file in project.get("urls") or []:
+        path = f"/integrity/{quote(normalize(name), version, file['filename'])}/provenance"
+        provenance = version and get(path, soft=True)
+        for bundle in (provenance or {}).get("attestation_bundles", []):
+            publisher = bundle.get("publisher") or {}
+            if (
+                publisher.get("kind") == "GitHub"
+                and str(publisher.get("repository", "")).lower() == REPO.lower()
+                and publisher.get("workflow") == WORKFLOW
+                and str(publisher.get("environment") or "").lower() in ("", ENVIRONMENT.lower())
+            ):
+                return True
+    return False
+
+
+def look_up(package: dict) -&gt; dict:
+    """new: the project is not on PyPI. published: this version is on PyPI.
+    update: a new version of a project that is on PyPI (also when the version is dynamic)."""
+    name, version = normalize(package["name"]), package["version"]
+    project = get(f"/pypi/{quote(name)}/json")
+    if project is None and empty_project(name):
+        return {**package, "status": "update", "trust": "no"}
+    if project is None:
+        return {**package, "status": "new", "trust": "-"}
+    if version != "dynamic" and get(f"/pypi/{quote(name, version)}/json") is not None:
+        return {**package, "status": "published", "trust": "-"}
+    return {**package, "status": "update", "trust": "yes" if trusted(name, project) else "no"}
+
+
+def look_up_all(packages: list[dict]) -&gt; list[dict]:
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        return list(pool.map(look_up, packages))
+
+
+NOTE = {
+    "published": "already on PyPI, skipped",
+    "new": "not on PyPI yet: needs a pending publisher on pypi.org",
+    "update": "publishes with trusted publishing",
+    "not-selected": "not selected",
+}
+
+
+def plan() -&gt; None:
+    packages = find_packages()
+    if not packages:
+        fail("No Python packages found. Each needs a pyproject.toml with a [project] name.")
+    wanted = [str(PurePosixPath(d.strip())) for d in (option("packages") or "").split(",") if d.strip()]
+    folders = [p["dir"] for p in packages]
+    for folder in wanted:
+        if folder not in folders:
+            fail(f"{folder} is not a package folder. Found: {', '.join(folders)}")
+    selected = [p for p in packages if not wanted or p["dir"] in wanted]
+    checked = {p["name"]: p for p in look_up_all(selected)}
+    rows = [checked.get(p["name"]) or {**p, "status": "not-selected", "trust": "-"} for p in packages]
+    with open(option("out"), "w", encoding="utf-8") as out:
+        for r in rows:
+            out.write("\t".join([r["dir"], r["name"], r["version"], r["status"], r["trust"]]) + "\n")
+    summary = ["## PyPI", "", "| Package | Folder | Version | What happens |", "| --- | --- | --- | --- |"]
+    for r in rows:
+        note = NOTE[r["status"]]
+        if r["version"] == "dynamic" and r["status"] != "not-selected":
+            note = "version is known after the build; " + note
+        if r["status"] == "update" and r["trust"] == "no":
+            note += f". ⚠️ If PyPI refuses, add a trusted publisher for {WORKFLOW} in the project's Publishing settings"
+            print(f"::warning::{r['name']}: no upload from {WORKFLOW} found on PyPI. If PyPI refuses the upload, "
+                  f"add a trusted publisher: {PYPI}/manage/project/{normalize(r['name'])}/settings/publishing/")
+        summary.append(f"| {r['name']} | {r['dir']} | {r['version']} | {note} |")
+    with open(os.environ.get("GITHUB_STEP_SUMMARY") or "/dev/stdout", "a", encoding="utf-8") as out:
+        out.write("\n".join(summary) + "\n")
+
+
+def metadata(path: Path) -&gt; dict:
+    """Name and version from a built wheel or sdist."""
+    if path.name.endswith(".whl"):
+        with zipfile.ZipFile(path) as archive:
+            files = [n for n in archive.namelist() if re.fullmatch(r"[^/]+\.dist-info/METADATA", n)]
+            text = archive.read(files[0]).decode() if len(files) == 1 else ""
+    else:
+        with tarfile.open(path) as archive:
+            files = [m for m in archive.getmembers() if re.fullmatch(r"[^/]+/PKG-INFO", m.name)]
+            text = archive.extractfile(files[0]).read().decode() if len(files) == 1 else ""
+    if not text:
+        fail(f"{path.name} has no metadata.")
+    message = email.parser.Parser().parsestr(text, headersonly=True)
+    return {"name": message["Name"], "version": message["Version"]}
+
+
+def built() -&gt; None:
+    """Check the files built for one package, and print: name, version, status (new, update or published)."""
+    files = sorted(p for p in Path(option("dir")).iterdir() if p.name.endswith((".whl", ".tar.gz")))
+    if not files:
+        fail(f"nothing was built in {option('dir')}.")
+    found = {(normalize(m["name"]), m["version"]) for m in map(metadata, files)}
+    if len(found) != 1:
+        fail(f"the built files disagree on name or version: {sorted(found)}")
+    name, version = found.pop()
+    if name != normalize(option("name")):
+        fail(f"built {name}, but pyproject.toml says {option('name')}.")
+    if get(f"/pypi/{quote(name)}/json") is None:
+        status = "update" if empty_project(name) else "new"
+    elif get(f"/pypi/{quote(name, version)}/json") is not None:
+        status = "published"
+    else:
+        status = "update"
+    print(f"{option('name')}\t{version}\t{status}")
+
+
+def card() -&gt; None:
+    """Data for the pull request card: one entry per package, no text.
+    pypi-setup-card-comment.yml checks it and writes the card itself."""
+    packages = [
+        {"name": r["name"], "version": r["version"], "path": r["dir"], "state": r["status"], "trust": r["trust"]}
+        for r in look_up_all(find_packages())
+    ]
+    text = json.dumps({"packages": packages}, indent=2)
+    Path(option("out")).write_text(text + "\n", encoding="utf-8")
+    print(text)
+
+
+COMMANDS = {"plan": plan, "built": built, "card": card}
+if __name__ == "__main__":
+    command = sys.argv[1] if len(sys.argv) &gt; 1 else ""
+    if (
+        command not in COMMANDS
+        or (command in ("plan", "card") and not option("out"))
+        or (command == "built" and not (option("dir") and option("name")))
+    ):
+        fail("usage: pypi-packages.py plan --out FILE [--packages dirs] | built --dir DIR --name NAME"
+             " | card --out FILE")
+    if command != "built" and not re.fullmatch(r"[\w.-]+/[\w.-]+", REPO or ""):
+        fail("set GITHUB_REPOSITORY (owner/repo) or pass --repo.")
+    COMMANDS[command]()<!-- /include --></code></pre>
+            </figure>
+          </div>
+        </section>
+
+        <section class="step" id="setup" aria-labelledby="setup-h">
+          <div class="step__num" aria-hidden="true">2</div>
+          <h2 id="setup-h"><span class="visually-hidden">Step 2: </span>Set up once</h2>
+          <p>No token. PyPI trusts the publish workflow instead. The card on your pull request shows these values too.</p>
+
+          <h3>On GitHub, in your repository</h3>
+          <ol>
+            <li><strong>Settings</strong>, then <strong>Environments</strong>, then <strong>New environment</strong>. Name it <code>pypi</code> and click <strong>Configure environment</strong>.</li>
+          </ol>
+
+          <h3>On pypi.org, for a new project</h3>
+          <ol>
+            <li>In your account sidebar, click <strong>Publishing</strong>. Pick <strong>GitHub</strong>.</li>
+            <li><strong>PyPI Project Name</strong>: the name in your <code>pyproject.toml</code>. <strong>Owner</strong>: your GitHub user or organization. <strong>Repository name</strong>: your repository.</li>
+            <li><strong>Workflow name</strong>: <code>pypi-publish.yml</code>. <strong>Environment name</strong>: <code>pypi</code>. Click <strong>Add</strong>.</li>
+          </ol>
+          <p>One new project per run. With more than one, add the pending publisher for the first, merge, then add the next and run the workflow again.</p>
+
+          <h3>On pypi.org, for a project that is already there</h3>
+          <ol>
+            <li><strong>Your projects</strong>, then <strong>Manage</strong> on the project, then <strong>Publishing</strong>. Pick <strong>GitHub</strong>.</li>
+            <li>The same values, without the project name. Click <strong>Add</strong>.</li>
+          </ol>
+        </section>
+
+        <section class="step step--flow" id="flow" aria-labelledby="flow-h">
+          <div class="step__num" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 4v16M6 14l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <h2 id="flow-h">How a release goes</h2>
+          <figure class="flow">
+            <div class="flow__tile">
+              <ol class="flow__trunk">
+                <li class="fnode fnode--you"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V10a3 3 0 0 0-3-3h-4M13 4.5 10.5 7 13 9.5"/></svg><span class="fnode__text"><b>Open a pull request</b><small>New package or version bump</small></span><span class="fnode__who">You</span></li>
+                <li class="fnode"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="15" rx="3"/><path d="M7 9h10M7 13h6"/></svg><span class="fnode__text"><b>The publishing card shows up</b><small>It says which path each package takes</small></span><span class="fnode__who">CI</span></li>
+              </ol>
+              <div class="flow__fork">
+                <ol class="flow__branch" aria-label="First release">
+                  <li class="fnode fnode--tag">First release</li>
+                  <li class="fnode fnode--you"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="12" r="3.5"/><path d="M11.5 12H21M17 12v3M20 12v3"/></svg><span class="fnode__text"><b>Add a pending publisher</b><small>pypi.org: your account → Publishing, values from the card</small></span><span class="fnode__who">You</span></li>
+                  <li class="fnode"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M6 7.5v9M6 7.5c0 4 4 4.5 9.5 4.5"/></svg><span class="fnode__text"><b>Merge</b><small>The first upload creates the project</small></span><span class="fnode__who">CI</span></li>
+                </ol>
+                <ol class="flow__branch" aria-label="Next release">
+                  <li class="fnode fnode--tag">Next release</li>
+                  <li class="fnode fnode--you"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="fnode__text"><b>Add a trusted publisher</b><small>Your projects → Manage → Publishing. Skip if it is there</small></span><span class="fnode__who">You</span></li>
+                  <li class="fnode"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M6 7.5v9M6 7.5c0 4 4 4.5 9.5 4.5"/></svg><span class="fnode__text"><b>Merge</b><small>CI builds, checks and uploads</small></span><span class="fnode__who">CI</span></li>
+                </ol>
+              </div>
+              <ol class="flow__end">
+                <li class="fnode"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12 4 7.5"/></svg><span class="fnode__text"><b>Published</b><small>Every later merge publishes by itself, no token. Run by hand: Actions → Publish to PyPI → Run workflow, untick Dry run</small></span><span class="fnode__who">CI</span></li>
+              </ol>
+            </div>
+          </figure>
+        </section>
+      </div>
+
+      <p class="sources-line" id="sources">Sources:
+        <a href="https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/">pending publishers</a> ·
+        <a href="https://docs.pypi.org/trusted-publishers/adding-a-publisher/">adding a trusted publisher</a> ·
+        <a href="https://docs.pypi.org/trusted-publishers/using-a-publisher/">using a trusted publisher</a> ·
+        <a href="https://docs.pypi.org/api/integrity/">integrity API</a> ·
+        <a href="https://github.com/pypa/gh-action-pypi-publish">pypi-publish action</a> ·
+        <a href="https://pypi.org/classifiers/">classifiers</a> ·
+        <a href="https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments">GitHub environments</a> ·
+        <a href="https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow">manual runs</a> ·
+        <a href="https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows">workflow_run</a>
+      </p>
+      <p class="checked">Last checked: 2026-12-19</p>
+    </article>
+  </div>
+  </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer__inner">
+    <a class="wordmark" href="../index.html"><span>flow<span class="wordmark__b">shelf</span></span></a>
+    <p>Ready CI files for publishing packages. Tab design from <a href="https://rareui.com">Rare UI</a>.</p>
+  </div>
+</footer>
+</body>
+</html>

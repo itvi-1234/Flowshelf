@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>flowshelf: CI guides for publishing packages</title>
+<meta name="description" content="Ready CI files for publishing packages to npm, PyPI, Maven Central and crates.io, with trusted publishing wherever the registry supports it.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#07080b">
+<script>
+  // Pick the theme before the page paints: ?theme= (not saved), then the saved choice, then the system setting.
+  (function () {
+    var d = document.documentElement, q = null, saved = null;
+    try { q = new URLSearchParams(location.search).get('theme'); } catch (e) {}
+    try { saved = localStorage.getItem('tp-theme'); } catch (e) {}
+    d.dataset.theme = q === 'light' || q === 'dark' ? q
+      : saved === 'light' || saved === 'dark' ? saved
+      : window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    d.classList.add('js');
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=JetBrains+Mono:wght@400..600&amp;display=swap">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/diagrams/diagrams.js" defer></script>
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <div class="wrap topbar__inner">
+    <a class="wordmark" href="index.html"><span>flow<span class="wordmark__b">shelf</span></span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="guides/npm.html">Get started</a>
+      <a href="builder.html">Builder</a>
+    </nav>
+    <div class="topbar__end">
+      <button class="theme-toggle" type="button" aria-label="Switch theme">
+        <svg class="i-moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1Z"/></svg>
+        <svg class="i-sun" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.4M8 13.1v1.4M1.5 8h1.4M13.1 8h1.4M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap home-top">
+    <div class="frame">
+      <canvas class="dither" aria-hidden="true"></canvas>
+      <div class="panel">
+        <div class="hero">
+          <p class="eyebrow">CI guides for package registries</p>
+          <h1><span>Publish from CI.</span> <span>Copy, merge, done.</span></h1>
+          <p class="lead">Ready GitHub Actions files for releasing packages with trusted publishing, plus only the clicks you need.</p>
+        </div>
+
+        <section class="cards-area" aria-labelledby="registries">
+          <div class="grid-head">
+            <h2 id="registries">Registries</h2>
+            <p>5 available</p>
+          </div>
+          <ul class="cards cards--5" role="list">
+            <li>
+              <a class="card" href="guides/npm.html">
+                <div class="tile" data-diagram="npm"></div>
+                <div class="card__body">
+                  <h3 class="card__title">Publish to npm</h3>
+                  <p class="card__q">Copy four files, add one token, merge.</p>
+                  <p class="card__meta">Get the files &rarr;</p>
+                </div>
+              </a>
+            </li>
+            <li>
+              <a class="card" href="guides/pypi.html">
+                <div class="tile" data-diagram="pypi"></div>
+                <div class="card__body">
+                  <h3 class="card__title">Publish to PyPI</h3>
+                  <p class="card__q">Copy four files, add a trusted publisher, merge. No token.</p>
+                  <p class="card__meta">Get the files &rarr;</p>
+                </div>
+              </a>
+            </li>
+            <li>
+              <a class="card" href="guides/maven.html">
+                <div class="tile" data-diagram="maven"></div>
+                <div class="card__body">
+                  <h3 class="card__title">Publish to Maven Central</h3>
+                  <p class="card__q">Copy the files, add four secrets, merge. CI signs and uploads.</p>
+                  <p class="card__meta">Get the files &rarr;</p>
+                </div>
+              </a>
+            </li>
+            <li>
+              <a class="card" href="guides/crates.html">
+                <div class="tile" data-diagram="crates"></div>
+                <div class="card__body">
+                  <h3 class="card__title">Publish to crates.io</h3>
+                  <p class="card__q">Copy four files, add one token, merge. CI does the rest.</p>
+                  <p class="card__meta">Get the files &rarr;</p>
+                </div>
+              </a>
+            </li>
+            <li>
+              <a class="card" href="guides/go.html">
+                <div class="tile" data-diagram="go"></div>
+                <div class="card__body">
+                  <h3 class="card__title">Publish Go modules</h3>
+                  <p class="card__q">Copy four files, add a VERSION file, merge. CI tags it.</p>
+                  <p class="card__meta">Get the files &rarr;</p>
+                </div>
+              </a>
+            </li>
+          </ul>
+        </section>
+
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer__inner">
+    <a class="wordmark" href="index.html"><span>flow<span class="wordmark__b">shelf</span></span></a>
+    <p>Ready CI files for publishing packages.</p>
+  </div>
+</footer>
+</body>
+</html>

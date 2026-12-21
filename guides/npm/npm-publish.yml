@@ -1,0 +1,204 @@
+name: Publish to npm
+
+# Put this file at .github/workflows/npm-publish.yml and keep the name:
+# npm trusts one workflow file name.
+# Needs .github/scripts/npm-packages.mjs.
+# Public npm packages only.
+#
+# Merge a version bump: new versions publish by themselves.
+# Run it by hand (Actions tab): dry run is on by default.
+#
+# A package that is on npm publishes with trusted publishing (no token).
+# A package that is not on npm yet is staged with the NPM_STAGE_TOKEN secret,
+# and someone approves it on npmjs.com.
+
+on:
+  push:
+    # Your default branch. Other branches never publish.
+    branches: [main, master]
+    paths: ['**/package.json']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: build and check, publish nothing'
+        type: boolean
+        default: true
+      packages:
+        description: 'Package folders, comma-separated (for example packages/core,packages/cli). Empty means all.'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+# One publish at a time. A running publish is never cancelled.
+# Dry runs queue on their own, so a manual dry run never pushes a waiting merge run out of the queue.
+concurrency:
+  group: npm-publish-${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && 'dry-run' || 'release' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and check
+    # Only the default branch publishes.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      count: ${{ steps.pack.outputs.count }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Look each package up on npm
+        shell: bash
+        env:
+          PACKAGES: ${{ inputs.packages }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          # The publish job's environment, for the npm trust command. '' when it has none.
+          PUBLISH_ENVIRONMENT: npm
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/npm"
+          # This file's name, for the npm trust command.
+          PUBLISH_WORKFLOW="${WORKFLOW_REF%@*}"
+          export PUBLISH_WORKFLOW="${PUBLISH_WORKFLOW##*/}"
+          node .github/scripts/npm-packages.mjs plan --out "$RUNNER_TEMP/npm/plan.tsv" --packages "${PACKAGES:-}"
+
+      - name: Build and pack
+        id: pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/npm"
+          root="$PWD"
+          if [[ -f package-lock.json ]]; then
+            npm ci
+          fi
+          count=0
+          : > "$out/publish.tsv"
+          # Every package is built, dependencies first, so the ones that use them compile.
+          while IFS=$'\t' read -r -u 3 dir name version status _; do
+            cd "$root/$dir"
+            if [[ "$dir" != . && ( -f package-lock.json || -f npm-shrinkwrap.json ) ]]; then
+              npm ci
+            elif [[ ! -f "$root/package-lock.json" ]] && node -e 'const p = require("./package.json"); process.exit(Object.keys({...p.dependencies, ...p.devDependencies}).length ? 0 : 1)'; then
+              echo "::error::$dir has dependencies but no package-lock.json. Commit one."
+              exit 1
+            fi
+            npm run build --if-present
+            if [[ "$status" == new || "$status" == update ]]; then
+              count=$((count + 1))
+              mkdir -p "$out/files/$count"
+              npm pack --pack-destination "$out/files/$count"
+              files=("$out/files/$count"/*.tgz)
+              printf '%s\t%s\t%s\t%s\n' "$name" "$version" "files/$count/$(basename "${files[0]}")" "$status" >> "$out/publish.tsv"
+            fi
+          done 3< "$out/plan.tsv"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the packed files for the publish job
+        if: steps.pack.outputs.count != '0'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-packages
+          path: ${{ runner.temp }}/npm/
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: build
+    # A merge publishes. A manual run publishes only with dry run unticked.
+    if: needs.build.outputs.count != '0' && (github.event_name == 'push' || inputs.dry_run == false)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: npm
+    permissions:
+      contents: read
+      # Trusted publishing: npm accepts this workflow's identity, so no token is needed.
+      id-token: write
+    steps:
+      - name: Download the packed files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-packages
+          path: ${{ runner.temp }}/npm
+
+      - name: Set up Node.js for npmjs.com
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
+      # npm stage publish needs npm 11.15.0 or later.
+      - name: Make sure npm is new enough
+        shell: bash
+        run: |
+          set -euo pipefail
+          minimum=11.15.0
+          if [[ "$(printf '%s\n' "$minimum" "$(npm --version)" | sort -V | head -n 1)" != "$minimum" ]]; then
+            npm install --global "npm@^$minimum"
+          fi
+          npm --version
+
+      - name: Publish, or stage a first release
+        shell: bash
+        env:
+          # Stage-only token. Used only for a package that is not on npm yet.
+          NPM_STAGE_TOKEN: ${{ secrets.NPM_STAGE_TOKEN }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/npm"
+          on_npm() { [[ "$(curl -sS --retry 4 --retry-delay 5 -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/${1/\//%2F}${2:+/$2}")" == 200 ]]; }
+
+          # Check the token before publishing anything, so a run never stops half way.
+          if awk -F '\t' '$4 == "new" { found = 1 } END { exit !found }' "$out/publish.tsv" && [[ -z "$NPM_STAGE_TOKEN" ]]; then
+            echo "::error::A package is not on npm yet. Add the NPM_STAGE_TOKEN secret to the npm environment. Nothing was published."
+            exit 1
+          fi
+
+          echo >> "$GITHUB_STEP_SUMMARY"
+          while IFS=$'\t' read -r -u 3 name version file status; do
+            tag=()
+            if [[ "$version" == *-* ]]; then
+              tag=(--tag next)
+            fi
+            if on_npm "$name" "$version"; then
+              echo "$name@$version is already on npm; skipped."
+              continue
+            fi
+            if [[ "$status" == new ]]; then
+              # --ignore-scripts: no package script runs while this job can publish.
+              if ! NODE_AUTH_TOKEN="$NPM_STAGE_TOKEN" npm stage publish "$out/$file" --ignore-scripts "${tag[@]}"; then
+                if on_npm "$name"; then
+                  echo "$name was staged by another run; skipped."
+                  continue
+                fi
+                echo "::error::npm refused to stage $name@$version. Check that NPM_STAGE_TOKEN is a Read and write (stage only) token that covers this package."
+                exit 1
+              fi
+              echo "- Staged $name@$version. On npmjs.com, open the **Staged Packages** tab and click **Approve** (asks for 2FA)." >> "$GITHUB_STEP_SUMMARY"
+            else
+              if ! npm publish "$out/$file" --ignore-scripts "${tag[@]}"; then
+                if on_npm "$name" "$version"; then
+                  echo "$name@$version was published by another run; skipped."
+                  continue
+                fi
+                echo "::error::npm refused $name@$version. If it has no trusted publisher yet, run the npm trust command from the pull request card or the build job's warning."
+                exit 1
+              fi
+              echo "- Published $name@$version." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done 3< "$out/publish.tsv"

@@ -1,0 +1,237 @@
+name: Go release card comment
+
+# Put this file at .github/workflows/go-setup-card-comment.yml.
+# Posts the card from go-setup-card.yml as one comment on the pull request,
+# and updates that comment on later pushes.
+#
+# workflow_run runs this file from the default branch with a token that can
+# comment, also for pull requests from forks. A pull request can change
+# go-setup-card.yml and go-modules.py, so the data it saves can be anything.
+# This file checks nothing out and runs nothing from the pull request. It
+# accepts only plain names, versions and fixed codes, and writes the Markdown
+# itself. The repository name and the pull request number come from GitHub,
+# never from the data.
+
+on:
+  workflow_run:
+    workflows: [Go release card]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: go-setup-card-comment-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - name: Download the card data
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: go-setup-card
+          path: ${{ runner.temp }}/card
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      # Checks the data and writes the card. On bad data it writes a short
+      # note instead. It never prints values from the data to the log.
+      - name: Check the data and write the card
+        shell: bash
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          python3 -I - "$RUNNER_TEMP/card/card.json" "$RUNNER_TEMP/out" <<'PY'
+          import json, os, re, stat, sys
+
+          MARKER = "<!-- go-setup-card -->"
+          REPO = os.environ["REPO"]
+          IDENT = r"(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)"
+          VERSION = re.compile(rf"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-{IDENT}(?:\.{IDENT})*)?", re.ASCII)
+          LOOSE = re.compile(r"[0-9A-Za-z.+-]{0,64}")
+          PART = r"[A-Za-z0-9_~-][A-Za-z0-9._~-]{0,99}"
+          MODULE = re.compile(rf"{PART}(?:/{PART}){{0,20}}")
+          FOLDER = re.compile(rf"\.|{PART}(?:/{PART}){{0,20}}")
+          SUFFIX = re.compile(r"(.*)/v([0-9]+)")
+          # In the order the checks run.
+          CODES = ["tag-exists", "no-module-line", "duplicate", "bad-version", "needs-suffix", "no-suffix", "folder", "repo"]
+          NEEDS_MODULE = {"duplicate", "needs-suffix", "no-suffix", "folder", "repo"}
+          src, out = sys.argv[1], sys.argv[2]
+
+
+          class Bad(Exception):
+              pass
+
+
+          def need(ok, why):
+              if not ok:
+                  raise Bad(why)
+
+
+          def once(pairs):
+              need(len({k for k, _ in pairs}) == len(pairs), "a key is given twice")
+              return dict(pairs)
+
+
+          def major_suffix(module):
+              s = SUFFIX.fullmatch(module)
+              return int(s.group(2)) if s and int(s.group(2)) >= 2 else None
+
+
+          def check(i, m):
+              need(isinstance(m, dict), f"modules[{i}] is not an object")
+              keys = set(m)
+              need({"dir", "module", "version", "state", "problems"} <= keys <= {"dir", "module", "version", "state", "problems", "also_in"}, f"modules[{i}] has wrong keys")
+              need(all(isinstance(m[k], str) for k in keys - {"problems"}), f"modules[{i}] has a value that is not text")
+              codes = m["problems"]
+              need(isinstance(codes, list) and all(isinstance(c, str) and c in CODES for c in codes) and len(set(codes)) == len(codes), f"modules[{i}].problems is wrong")
+              need(m["state"] in ("ready", "first", "blocked") and (m["state"] == "blocked") == bool(codes), f"modules[{i}].state is wrong")
+              need(FOLDER.fullmatch(m["dir"]), f"modules[{i}].dir is wrong")
+              if "no-module-line" in codes:
+                  need(m["module"] == "" and not NEEDS_MODULE & set(codes), f"modules[{i}].module is wrong")
+              else:
+                  need(MODULE.fullmatch(m["module"]), f"modules[{i}].module is wrong")
+              if "bad-version" in codes:
+                  need(LOOSE.fullmatch(m["version"]) and not VERSION.fullmatch(m["version"]) and not {"needs-suffix", "no-suffix"} & set(codes), f"modules[{i}].version is wrong")
+              else:
+                  need(VERSION.fullmatch(m["version"]), f"modules[{i}].version is wrong")
+              need(("also_in" in m) == ("duplicate" in codes), f"modules[{i}].also_in is wrong")
+              need("also_in" not in m or FOLDER.fullmatch(m["also_in"]), f"modules[{i}].also_in is wrong")
+              need("no-suffix" not in codes or major_suffix(m["module"]), f"modules[{i}] has no /vN at the end")
+
+
+          def load():
+              info = os.lstat(src)
+              need(stat.S_ISREG(info.st_mode), "card.json is not a file")
+              need(info.st_size <= 65536, "card.json is too big")
+              with open(src, "rb") as f:
+                  data = json.loads(f.read(65537).decode("utf-8"), object_pairs_hook=once)
+              need(isinstance(data, dict) and set(data) == {"schema", "modules"} and type(data["schema"]) is int and data["schema"] == 1, "the top level is wrong")
+              rows = data["modules"]
+              need(isinstance(rows, list) and len(rows) <= 100, "modules is not a list of up to 100")
+              for i, m in enumerate(rows):
+                  check(i, m)
+              need(len({m["dir"] for m in rows}) == len(rows), "a folder is listed twice")
+              return rows
+
+
+          def prefix_of(m):
+              """The tag prefix: the folder, without a /vN folder that matches the module's /vN."""
+              prefix = "" if m["dir"] == "." else m["dir"]
+              s = SUFFIX.fullmatch(m["module"])
+              if s and (prefix == f"v{s.group(2)}" or prefix.endswith(f"/v{s.group(2)}")):
+                  prefix = prefix[: -len(f"v{s.group(2)}")].rstrip("/")
+              return prefix
+
+
+          def text(code, m, tag, prefix):
+              folder = "" if m["dir"] == "." else m["dir"] + "/"
+              gomod, version_file, v, module = f"{folder}go.mod", f"{folder}VERSION", m["version"], m["module"]
+              if code == "tag-exists":
+                  return f"Tag `{tag}` already exists. Set a new version in `{version_file}`."
+              if code == "no-module-line":
+                  return f"`{gomod}` has no module line."
+              if code == "duplicate":
+                  return f"`{module}` is also in `{m['also_in']}`."
+              if code == "bad-version":
+                  return f"`{version_file}` must hold one version like v1.2.0" + (f", not `{v}`." if v else ".")
+              if code == "needs-suffix":
+                  major = VERSION.fullmatch(v).group(1)
+                  return f"`{v}` needs a module path that ends in /v{major}. Change the module line in `{gomod}` and the imports inside the module."
+              if code == "no-suffix":
+                  has = major_suffix(module)
+                  return f"`{v}` can't have /v{has} at the end of the module path. Use v{has}.0.0 or later, or drop /v{has}."
+              if code == "folder":
+                  return f"The module path `{module}` must end in `/{prefix}`, the folder it is in."
+              want = f"github.com/{REPO}" + (f"/{prefix}" if prefix else "")
+              return f"The module path `{module}` must start with `{want}`."
+
+
+          def render(rows):
+              lines = [MARKER, "### Go module release", ""]
+              if not rows:
+                  return lines
+              lines += ["| Module | Tag after merge | Check |", "| --- | --- | --- |"]
+              for m in rows:
+                  prefix = prefix_of(m)
+                  tag = f"{prefix}/{m['version']}" if prefix else m["version"]
+                  codes = sorted(m["problems"], key=CODES.index)
+                  check = "<br>".join(f"⛔ {text(c, m, tag, prefix)}" for c in codes)
+                  check = check or ("✅ First version of this module" if m["state"] == "first" else "✅ Ready")
+                  lines.append(f"| `{m['module'] or m['dir']}` | `{tag}` | {check} |")
+              lines.append("")
+              if any(m["problems"] for m in rows):
+                  lines += ["**Fix the ⛔ rows before merge.**", ""]
+              lines += [
+                  "After merge, CI builds and tests each module, pushes its tag, and asks proxy.golang.org for it.",
+                  "Once the proxy has a version, it can't be changed or removed. To undo one, publish a new version with a `retract` line in go.mod.",
+                  "",
+              ]
+              return lines
+
+
+          try:
+              rows = load()
+              lines, state = render(rows), ("needed" if rows else "empty")
+          except (Bad, OSError, ValueError, RecursionError) as error:
+              reason = str(error) if isinstance(error, Bad) else type(error).__name__
+              print(f"::error::The card data is not valid: {reason}.")
+              lines = [MARKER, "### Go module release", "",
+                       "The card data from the Go release card run was not valid, so there is no card. See that run's log.", ""]
+              state = "invalid"
+          with open(os.path.join(out, "card.md"), "w", encoding="utf-8") as f:
+              f.write("\n".join(lines))
+          with open(os.path.join(out, "state"), "w", encoding="utf-8") as f:
+              f.write(state + "\n")
+          PY
+
+      # Takes the pull request GitHub lists on the run. A fork's pull request is
+      # not listed there, so it is then found by its branch. Either way it must
+      # still be open and point at the commit the card was made for.
+      - name: Post or update the comment
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REPO_ID: ${{ github.repository_id }}
+          PULLS: ${{ toJSON(github.event.workflow_run.pull_requests) }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          card="$RUNNER_TEMP/out/card.md"
+          state="$(cat "$RUNNER_TEMP/out/state")"
+          if [[ ! "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "The run has no commit SHA." >&2
+            exit 1
+          fi
+          number="$(jq -r --arg sha "$HEAD_SHA" --argjson id "$REPO_ID" \
+            'first(.[]? | select(.head.sha == $sha and .base.repo.id == $id) | .number) // empty' <<< "$PULLS")"
+          if [[ -z "$number" ]]; then
+            number="$(gh api --method GET "repos/$REPO/pulls" -f state=open -f "head=$HEAD_OWNER:$HEAD_BRANCH" \
+              --jq ".[] | select(.head.sha == \"$HEAD_SHA\") | .number" | head -n 1)"
+          fi
+          if [[ ! "$number" =~ ^[0-9]+$ ]] || [[ "$(gh api "repos/$REPO/pulls/$number" --jq '.state + " " + .head.sha')" != "open $HEAD_SHA" ]]; then
+            echo "No open pull request points at $HEAD_SHA any more; a newer run will comment."
+            exit 0
+          fi
+          existing="$(gh api --paginate "repos/$REPO/issues/$number/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- go-setup-card -->"))) | .id' \
+            | head -n 1)"
+          if [[ -n "$existing" ]]; then
+            gh api --method PATCH "repos/$REPO/issues/comments/$existing" -F "body=@$card" > /dev/null
+          elif [[ "$state" != empty ]]; then
+            gh api "repos/$REPO/issues/$number/comments" -F "body=@$card" > /dev/null
+          fi
+          if [[ "$state" == invalid ]]; then
+            exit 1
+          fi

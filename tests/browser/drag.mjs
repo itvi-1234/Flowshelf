@@ -1,0 +1,47 @@
+import { launch, sleep, K, DIR } from './lib.mjs';
+const BASE = process.env.SITE_URL || 'http://127.0.0.1:8790';
+import { rmSync } from 'node:fs';
+const prof = 'prof-drag-' + process.pid;
+const p = await launch({ width: 1400, height: 1000, profile: prof });
+const URL = BASE + '/builder.html';
+await p.goto(URL); await p.eval(`localStorage.clear(); 1`); await p.goto(URL);
+const rects = () => p.eval(`[...document.querySelectorAll('.bnode')].map(e=>{const r=e.getBoundingClientRect();return {id:e.dataset.id,x:Math.round(r.x),y:Math.round(r.y)}})`);
+const saved = () => p.eval(`JSON.parse(localStorage.getItem('flowshelf-builder-v1')||'null')`);
+let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+// bring canvas into view
+await p.eval(`document.querySelector('.bnode').scrollIntoView({block:'center'}); 1`); await sleep(200);
+const before = await rects();
+const tgt = before.find(r => r.id === 'n3') || before[2];
+const tr = await p.r(`.bnode[data-id="${tgt.id}"] .bnode__title`) || await p.r(`.bnode[data-id="${tgt.id}"]`);
+await p.drag(tr.cx, tr.cy, tr.cx - 300, tr.cy, 20); await sleep(300);
+const after = await rects();
+const moved = after.find(r => r.id === tgt.id);
+const z = await p.eval(`(()=>{const m=/scale\\(([\\d.]+)\\)/.exec(document.querySelector('[data-world]').style.transform);return m?+m[1]:1})()`);
+ok(Math.abs((tgt.x - moved.x) - 300) <= 12, `dragged block moved left on screen by ${tgt.x - moved.x}px (want ~300, zoom ${z})`);
+const others = after.filter(r => r.id !== tgt.id);
+ok(others.every(o => { const b = before.find(x => x.id === o.id); return Math.abs(b.x - o.x) <= 1 && Math.abs(b.y - o.y) <= 1; }), 'other blocks did not move on screen');
+let g = await saved();
+ok(g.nodes.every(n => n.x >= 0 && n.y >= 0), 'saved x/y all >= 0: ' + g.nodes.map(n => n.id + ':' + n.x + ',' + n.y).join(' '));
+ok(g.nodes.some(n => n.x === 0), 'leftmost block saved at x=0');
+await p.shot('drag-after');
+// reload keeps same screen layout relative positions
+await p.goto(URL); await sleep(300);
+g = await saved();
+ok(g.nodes.every(n => n.x >= 0), 'after reload still >= 0');
+// keyboard: focus a block at x=0 and press left 5 times
+await p.eval(`document.querySelector('.bnode').scrollIntoView({block:'center'}); 1`); await sleep(150);
+const leftId = (await saved()).nodes.reduce((a, n) => n.x < a.x ? n : a).id;
+await p.eval(`document.querySelector('.bnode[data-id="${leftId}"]').focus(); 1`);
+const kb0 = (await rects()).find(r => r.id === leftId);
+for (let i = 0; i < 5; i++) await p.key(...K.ArrowLeft);
+const kb1 = (await rects()).find(r => r.id === leftId);
+ok(kb0.x - kb1.x >= 5 * 16 * z - 3, `keyboard left moved ${kb0.x - kb1.x}px on screen`);
+ok(await p.eval(`document.activeElement?.dataset?.id`) === leftId, 'focus stays on the block after keyboard move');
+g = await saved();
+ok(g.nodes.every(n => n.x >= 0), 'saved still >= 0 after keyboard');
+const errs = p.logs.filter(l => /EXCEPTION|error/i.test(l));
+ok(!errs.length, 'no console errors ' + errs.join(' | '));
+await p.close();
+rmSync(DIR + '/' + prof, { recursive: true, force: true });
+console.log(fails ? fails + ' FAIL' : 'ALL PASS');
+process.exitCode = fails ? 1 : 0;

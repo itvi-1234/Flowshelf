@@ -1,0 +1,183 @@
+name: Maven setup card comment
+
+# Put this file at .github/workflows/maven-setup-card-comment.yml.
+# Posts the card from maven-setup-card.yml as one comment on the pull request,
+# and updates that comment on later pushes.
+#
+# workflow_run runs this file from the default branch with a token that can
+# comment, also for pull requests from forks. It checks nothing out and runs
+# nothing from the pull request.
+# A pull request can change maven-setup-card.yml and its script, so this file
+# checks the card data and writes the comment text itself.
+
+on:
+  workflow_run:
+    workflows: [Maven setup card]
+    types: [completed]
+
+permissions: {}
+
+# One comment run per branch at a time, so two runs never both post a new comment.
+concurrency:
+  group: maven-setup-card-comment-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - name: Download the card data
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: maven-setup-card
+          path: ${{ runner.temp }}/card
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      # Only names, versions and paths that match strict patterns, and fixed
+      # words, get into the comment. Anything else gives a short note instead.
+      - name: Check the data and write the comment
+        shell: bash
+        env:
+          # Keep the same as AUTO_PUBLISH in maven-publish.yml.
+          AUTO_PUBLISH: 'false'
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/card/card.json" "$RUNNER_TEMP/body.md" "$RUNNER_TEMP/needed" <<'EOF'
+          import json, os, re, stat, sys
+
+          data_file, body_file, needed_file = sys.argv[1:4]
+          MARKER = "<!-- maven-setup-card -->"
+          DEPLOYMENTS = "https://central.sonatype.com/publishing/deployments"
+          GROUP = re.compile(r"[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*")
+          ARTIFACT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
+          VERSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]*")
+          PATH = re.compile(r"([A-Za-z0-9_][A-Za-z0-9_. -]*/)*pom\.xml")
+          MISSING = {
+              "name": "name", "description": "description", "url": "url", "license": "license",
+              "developer": "developer", "scm url": "scm url", "scm connection": "scm connection",
+              "scm developerConnection": "scm developerConnection",
+              "release profile": "the release profile (make the build's pom.xml its parent)",
+          }
+          KEYS = {"group", "artifact", "version", "path", "state", "central", "missing"}
+
+          def check() -> list[dict]:
+              info = os.lstat(data_file)
+              if not stat.S_ISREG(info.st_mode) or info.st_size > 65536:
+                  raise ValueError("not a file, or too big")
+              with open(data_file, encoding="utf-8") as f:
+                  data = json.load(f)
+              if not isinstance(data, dict) or set(data) != {"schema", "items"} or type(data["schema"]) is not int or data["schema"] != 1:
+                  raise ValueError("wrong top level")
+              items = data["items"]
+              if not isinstance(items, list) or len(items) > 200:
+                  raise ValueError("items is not a short list")
+              for item in items:
+                  if not isinstance(item, dict) or set(item) != KEYS:
+                      raise ValueError("wrong item keys")
+                  for key, pattern, size in (("group", GROUP, 100), ("artifact", ARTIFACT, 100),
+                                             ("version", VERSION, 100), ("path", PATH, 300)):
+                      value = item[key]
+                      if not isinstance(value, str) or len(value) > size or not pattern.fullmatch(value):
+                          raise ValueError(f"bad {key}")
+                  if item["state"] not in ("upload", "waiting") or item["central"] not in ("new", "known", "present"):
+                      raise ValueError("bad state or central")
+                  missing = item["missing"]
+                  if (not isinstance(missing, list) or not all(isinstance(m, str) and m in MISSING for m in missing)
+                          or len(set(missing)) != len(missing)):
+                      raise ValueError("bad missing")
+              return [i for i in items if i["state"] == "upload"] + [i for i in items if i["state"] == "waiting"]
+
+          def render(items: list[dict]) -> list[str]:
+              upload = [i for i in items if i["state"] == "upload"]
+              waiting = [i for i in items if i["state"] == "waiting"]
+              fresh = [i for i in items if i["central"] == "new"]
+              bad = [f"`{i['path']}`: {', '.join(MISSING[m] for m in i['missing'])}" for i in items if i["missing"]]
+              bold = lambda some: [f"- **`{i['group']}:{i['artifact']}`** `{i['version']}`" for i in some if i["central"] != "present"]
+              lines = [MARKER, "### Maven Central publishing", ""]
+              if not items:
+                  lines += ["Nothing to publish: every version is already on Maven Central.", ""]
+              if bad:
+                  lines += ["**Fix pom.xml first.** Maven Central needs:", "", *[f"- {p}" for p in bad], ""]
+              if fresh:
+                  groups = sorted({i["group"] for i in fresh})
+                  lines += [
+                      f"**New on Maven Central.** In the Portal, click your username (top right), then **View Namespaces**. "
+                      f"The namespace that {', '.join(f'`{g}`' for g in groups)} starts with must show **Verified**.",
+                      "",
+                      *bold(fresh),
+                      "",
+                  ]
+              if upload:
+                  after = ("Central publishes it after its checks." if os.environ["AUTO_PUBLISH"] == "true"
+                           else f"Then press **Publish** at {DEPLOYMENTS}.")
+                  lines += [f"**Uploads on merge.** {after}", "", *bold(upload), ""]
+              if waiting:
+                  lines += [
+                      "**Not on Maven Central, and this pull request does not change its pom.xml**, so the merge does not upload it. "
+                      f"If its upload waits at {DEPLOYMENTS}, press **Publish** there. If not, run the publish workflow by hand.",
+                      "",
+                      *bold(waiting),
+                      "",
+                  ]
+              return lines
+
+          if os.environ["AUTO_PUBLISH"] not in ("true", "false"):
+              sys.exit("AUTO_PUBLISH must be 'true' or 'false'.")
+          try:
+              items = check()
+              lines, needed = render(items), bool(items)
+          except (OSError, ValueError, RecursionError) as error:
+              print(f"::warning::The card data is not valid: {error}")
+              lines = [MARKER, "### Maven Central publishing", "",
+                       "The card data was not valid, so there is no card. See the Maven setup card run.", ""]
+              needed = True
+          with open(body_file, "w", encoding="utf-8") as f:
+              f.write("\n".join(lines))
+          with open(needed_file, "w", encoding="utf-8") as f:
+              f.write("true" if needed else "false")
+          EOF
+
+      # The pull request number comes from GitHub, never from the card data.
+      # A fork's pull request is not listed on the run, so it is looked up by
+      # its commit. It must still be open and point at that commit.
+      - name: Post or update the comment
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          body="$RUNNER_TEMP/body.md"
+          needed="$(cat "$RUNNER_TEMP/needed")"
+          number=""
+          listed="$(jq -r '.workflow_run.pull_requests[]?.number' "$GITHUB_EVENT_PATH")"
+          if [[ -n "$listed" ]]; then
+            for n in $listed; do
+              if [[ "$n" =~ ^[0-9]+$ && "$(gh api "repos/$REPO/pulls/$n" --jq '.state + " " + .head.sha')" == "open $HEAD_SHA" ]]; then
+                number="$n"
+                break
+              fi
+            done
+          else
+            number="$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" \
+              --jq '.[] | select(.head.sha == env.HEAD_SHA) | .number' | sed -n 1p)"
+          fi
+          if [[ -z "$number" ]]; then
+            echo "No open pull request points at $HEAD_SHA any more; a newer run will comment."
+            exit 0
+          fi
+          existing="$(gh api --paginate "repos/$REPO/issues/$number/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- maven-setup-card -->"))) | .id' \
+            | sed -n 1p)"
+          if [[ -n "$existing" ]]; then
+            gh api --method PATCH "repos/$REPO/issues/comments/$existing" -F "body=@$body" > /dev/null
+          elif [[ "$needed" == true ]]; then
+            gh api "repos/$REPO/issues/$number/comments" -F "body=@$body" > /dev/null
+          fi

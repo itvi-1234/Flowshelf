@@ -1,0 +1,870 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publish Go modules · flowshelf</title>
+<meta name="description" content="Ready GitHub Actions files that publish Go modules: copy four files, add a VERSION file, merge.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#07080b">
+<script>
+  // Pick the theme before the page paints: ?theme= (not saved), then the saved choice, then the system setting.
+  (function () {
+    var d = document.documentElement, q = null, saved = null;
+    try { q = new URLSearchParams(location.search).get('theme'); } catch (e) {}
+    try { saved = localStorage.getItem('tp-theme'); } catch (e) {}
+    d.dataset.theme = q === 'light' || q === 'dark' ? q
+      : saved === 'light' || saved === 'dark' ? saved
+      : window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    d.classList.add('js');
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=JetBrains+Mono:wght@400..600&amp;display=swap">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/diagrams/diagrams.js" defer></script>
+<script src="../assets/site.js" defer></script>
+<script src="../assets/gooey-tabs.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <div class="wrap topbar__inner">
+    <a class="wordmark" href="../index.html"><span>flow<span class="wordmark__b">shelf</span></span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="npm.html" class="is-current">Get started</a>
+      <a href="../builder.html">Builder</a>
+    </nav>
+    <div class="topbar__end">
+      <button class="theme-toggle" type="button" aria-label="Switch theme">
+        <svg class="i-moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1Z"/></svg>
+        <svg class="i-sun" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.4M8 13.1v1.4M1.5 8h1.4M13.1 8h1.4M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap shell">
+<details class="sidebar" open>
+  <summary>Menu</summary>
+  <nav class="sidebar__inner" aria-label="Registries">
+    <p class="sidebar__title">Registries</p>
+    <ul>
+      <li><a href="npm.html">npm</a></li>
+      <li><a href="pypi.html">PyPI</a></li>
+      <li><a href="maven.html">Maven Central</a></li>
+      <li><a href="crates.html">crates.io</a></li>
+      <li><a href="go.html" class="is-page" aria-current="page">Go modules</a>
+        <ol>
+              <li><a href="#files">1. Add the files</a></li>
+              <li><a href="#version">2. Add a VERSION file</a></li>
+              <li><a href="#flow">How a release goes</a></li>
+        </ol>
+      </li>
+    </ul>
+  </nav>
+</details>
+  <div class="shell__main">
+  <div class="guide-top">
+    <div class="frame frame--guide">
+      <canvas class="dither" aria-hidden="true"></canvas>
+      <div class="panel">
+        <div class="guide-head">
+          <div>
+            <p class="eyebrow crumbs"><a href="../index.html#registries">Registries</a> / Go</p>
+            <h1>Publish Go modules</h1>
+            <p class="lead">Copy four files, add a VERSION file, merge. CI tags the version and publishes it.</p>
+          </div>
+          <div class="tile" data-diagram="go"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout">
+
+    <article class="content">
+      <div class="steps steps--page">
+
+        <section class="step" id="files" aria-labelledby="files-h">
+          <div class="step__num" aria-hidden="true">1</div>
+          <h2 id="files-h"><span class="visually-hidden">Step 1: </span>Add the files</h2>
+          <p>Put these four files in your repository and merge them into your default branch.</p>
+
+          <div class="filetabs">
+            <div class="filetabs__list" role="tablist" aria-label="Files">
+              <button class="filetabs__tab" type="button" role="tab" id="tab-publish" aria-controls="panel-publish" aria-selected="true">go-release.yml</button>
+              <button class="filetabs__tab" type="button" role="tab" id="tab-card" aria-controls="panel-card" aria-selected="false" tabindex="-1">go-setup-card.yml</button>
+              <button class="filetabs__tab" type="button" role="tab" id="tab-comment" aria-controls="panel-comment" aria-selected="false" tabindex="-1">go-setup-card-comment.yml</button>
+              <button class="filetabs__tab" type="button" role="tab" id="tab-script" aria-controls="panel-script" aria-selected="false" tabindex="-1">go-modules.py</button>
+            </div>
+
+            <figure class="code code--tall" data-lang="yaml" data-lines role="tabpanel" id="panel-publish" aria-labelledby="tab-publish">
+              <figcaption class="code__bar"><span class="code__file">.github/workflows/go-release.yml</span><span class="code__actions"><a class="code__btn" href="go/go-release.yml" download>Download</a><button class="code__btn code__copy" type="button"><span class="label">Copy</span><span class="visually-hidden"> go-release.yml</span></button></span></figcaption>
+              <pre tabindex="0"><code><!-- include: go/go-release.yml -->name: Publish Go modules
+
+# Put this file at .github/workflows/go-release.yml.
+# Needs .github/scripts/go-modules.py.
+# Public repositories only: proxy.golang.org can't download a private module.
+#
+# A Go module version is a git tag. A module releases when its folder has a
+# go.mod and a VERSION file, for example v1.2.0. In a subfolder the tag gets
+# the folder in front: sub/v1.2.0.
+#
+# Merge a change to VERSION: CI builds and tests the module, pushes the tag,
+# and asks proxy.golang.org for it, so go get and pkg.go.dev see it.
+# Run it by hand (Actions tab): dry run is on by default.
+#
+# A tag that exists is never moved or deleted. Once the proxy has a version,
+# it can't be changed: publish a new version, and retract the bad one in go.mod.
+
+on:
+  push:
+    # Your default branch. Other branches never publish.
+    branches: [main, master]
+    paths: ['**/VERSION']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: build and test, push no tag'
+        type: boolean
+        default: true
+      packages:
+        description: 'Module folders, comma-separated (for example . or pkg/client). Empty means all.'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+# One release at a time. A running release is never cancelled.
+# Dry runs queue on their own, so a manual dry run never pushes a waiting merge run out of the queue.
+concurrency:
+  group: go-release-${{ (github.event_name == 'workflow_dispatch' &amp;&amp; inputs.dry_run) &amp;&amp; 'dry-run' || 'release' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and test
+    # Only the default branch publishes.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      count: ${{ steps.test.outputs.count }}
+    steps:
+      # All history and tags, to see which versions are tagged already.
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+
+      - name: Find the modules and their tags
+        shell: bash
+        env:
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/go"
+          python3 .github/scripts/go-modules.py plan --out "$RUNNER_TEMP/go/plan.tsv" --packages "${PACKAGES:-}"
+
+      # Change the commands here if your modules need more to build or test.
+      - name: Build and test each new version
+        id: test
+        shell: bash
+        env:
+          # Each module on its own, as go get sees it.
+          GOWORK: 'off'
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/go"
+          root="$PWD"
+          : &gt; "$out/release.tsv"
+          while IFS=$'\t' read -r -u 3 dir module version tag status; do
+            if [[ "$status" != new ]]; then
+              continue
+            fi
+            echo "::group::$module $version"
+            cd "$root/$dir"
+            # A module with no Go packages has nothing to build or test.
+            packages="$(go list ./...)"
+            if [[ -n "$packages" ]]; then
+              go build ./...
+              go vet ./...
+              go test ./...
+            fi
+            cd "$root"
+            echo "::endgroup::"
+            printf '%s\t%s\t%s\n' "$module" "$version" "$tag" &gt;&gt; "$out/release.tsv"
+          done 3&lt; "$out/plan.tsv"
+          echo "count=$(wc -l &lt; "$out/release.tsv")" &gt;&gt; "$GITHUB_OUTPUT"
+
+      - name: Keep the list for the tag job
+        if: steps.test.outputs.count != '0'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go-release
+          path: ${{ runner.temp }}/go/release.tsv
+          retention-days: 1
+          if-no-files-found: error
+
+  tag:
+    name: Tag and publish
+    needs: build
+    # A merge publishes. A manual run publishes only with dry run unticked.
+    if: needs.build.outputs.count != '0' &amp;&amp; (github.event_name == 'push' || inputs.dry_run == false)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      # Push the tags. Nothing else.
+      contents: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the list
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: go-release
+          path: ${{ runner.temp }}/go
+
+      # Tags go on the commit the build job tested. All new tags are pushed
+      # together, or none. A tag pushed with GITHUB_TOKEN starts no other workflow.
+      - name: Push the tags
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          remote="https://x-access-token:${GH_TOKEN}@${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}.git"
+          git ls-remote --tags "$remote" &gt; "$RUNNER_TEMP/go/remote-tags"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          new=()
+          : &gt; "$RUNNER_TEMP/go/fetch.tsv"
+          while IFS=$'\t' read -r -u 3 module version tag; do
+            # The commit a tag points at (the ^{} line for an annotated tag).
+            at="$(awk -v ref="refs/tags/$tag" '$2 == ref || $2 == ref "^{}" { sha = $1 } END { print sha }' "$RUNNER_TEMP/go/remote-tags")"
+            if [[ -n "$at" &amp;&amp; "$at" != "$COMMIT" ]]; then
+              echo "::warning::$tag already exists on another commit. It is never moved; set a new version in VERSION."
+              continue
+            fi
+            if [[ -z "$at" ]]; then
+              git tag -a "$tag" "$COMMIT" -m "$module $version"
+              new+=("refs/tags/$tag")
+            fi
+            printf '%s\t%s\t%s\n' "$module" "$version" "$tag" &gt;&gt; "$RUNNER_TEMP/go/fetch.tsv"
+          done 3&lt; "$RUNNER_TEMP/go/release.tsv"
+          if [[ ${#new[@]} -gt 0 ]]; then
+            # Without --force, git refuses to replace a tag that appeared in the meantime.
+            git push --atomic "$remote" "${new[@]}"
+          fi
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+
+      # Fetching a version through proxy.golang.org makes it show up for go get
+      # and on pkg.go.dev.
+      - name: Ask proxy.golang.org for each version
+        shell: bash
+        env:
+          GOPROXY: https://proxy.golang.org
+          GOWORK: 'off'
+          GOFLAGS: ''
+          GOPRIVATE: ''
+          GONOPROXY: ''
+          GONOSUMDB: ''
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          failed=0
+          echo &gt;&gt; "$GITHUB_STEP_SUMMARY"
+          while IFS=$'\t' read -r -u 3 module version tag; do
+            ok=false
+            for attempt in 1 2 3 4; do
+              if go list -m "$module@$version"; then
+                ok=true
+                break
+              fi
+              if [[ "$attempt" -lt 4 ]]; then
+                sleep $((attempt * 15))
+              fi
+            done
+            if [[ "$ok" == true ]]; then
+              echo "- Published $module@$version (tag $tag): https://pkg.go.dev/$module@$version" &gt;&gt; "$GITHUB_STEP_SUMMARY"
+            else
+              failed=1
+              echo "::error::proxy.golang.org could not fetch $module@$version. The tag $tag is pushed. Run: GOPROXY=proxy.golang.org go list -m $module@$version"
+            fi
+          done 3&lt; "$RUNNER_TEMP/go/fetch.tsv"
+          exit "$failed"<!-- /include --></code></pre>
+            </figure>
+
+            <figure class="code code--tall" data-lang="yaml" data-lines role="tabpanel" id="panel-card" aria-labelledby="tab-card">
+              <figcaption class="code__bar"><span class="code__file">.github/workflows/go-setup-card.yml</span><span class="code__actions"><a class="code__btn" href="go/go-setup-card.yml" download>Download</a><button class="code__btn code__copy" type="button"><span class="label">Copy</span><span class="visually-hidden"> go-setup-card.yml</span></button></span></figcaption>
+              <pre tabindex="0"><code><!-- include: go/go-setup-card.yml -->name: Go release card
+
+# Put this file at .github/workflows/go-setup-card.yml.
+# For each module whose VERSION file a pull request changes, works out the tag
+# the merge will push and checks it, and saves the result as JSON data.
+# go-setup-card-comment.yml checks the data and posts the card on the pull request.
+#
+# No secrets and a read-only token, so it is safe for pull requests from forks.
+# A pull request can change this file, so the comment workflow never trusts the
+# data: it accepts only plain names, versions and fixed codes.
+
+on:
+  pull_request:
+    paths:
+      - '**/VERSION'
+      - '**/go.mod'
+      - '.github/scripts/go-modules.py'
+      - '.github/workflows/go-setup-card.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-setup-card-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  card:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # All history and tags, to see which tags exist.
+      - name: Check out the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check each changed module
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/card"
+          python3 .github/scripts/go-modules.py card --base "$BASE_SHA" --out "$RUNNER_TEMP/card/card.json"
+
+      - name: Save the data for the comment workflow
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go-setup-card
+          path: ${{ runner.temp }}/card/
+          retention-days: 1
+          if-no-files-found: error<!-- /include --></code></pre>
+            </figure>
+
+            <figure class="code code--tall" data-lang="yaml" data-lines role="tabpanel" id="panel-comment" aria-labelledby="tab-comment">
+              <figcaption class="code__bar"><span class="code__file">.github/workflows/go-setup-card-comment.yml</span><span class="code__actions"><a class="code__btn" href="go/go-setup-card-comment.yml" download>Download</a><button class="code__btn code__copy" type="button"><span class="label">Copy</span><span class="visually-hidden"> go-setup-card-comment.yml</span></button></span></figcaption>
+              <pre tabindex="0"><code><!-- include: go/go-setup-card-comment.yml -->name: Go release card comment
+
+# Put this file at .github/workflows/go-setup-card-comment.yml.
+# Posts the card from go-setup-card.yml as one comment on the pull request,
+# and updates that comment on later pushes.
+#
+# workflow_run runs this file from the default branch with a token that can
+# comment, also for pull requests from forks. A pull request can change
+# go-setup-card.yml and go-modules.py, so the data it saves can be anything.
+# This file checks nothing out and runs nothing from the pull request. It
+# accepts only plain names, versions and fixed codes, and writes the Markdown
+# itself. The repository name and the pull request number come from GitHub,
+# never from the data.
+
+on:
+  workflow_run:
+    workflows: [Go release card]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: go-setup-card-comment-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request' &amp;&amp; github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - name: Download the card data
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: go-setup-card
+          path: ${{ runner.temp }}/card
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      # Checks the data and writes the card. On bad data it writes a short
+      # note instead. It never prints values from the data to the log.
+      - name: Check the data and write the card
+        shell: bash
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          python3 -I - "$RUNNER_TEMP/card/card.json" "$RUNNER_TEMP/out" &lt;&lt;'PY'
+          import json, os, re, stat, sys
+
+          MARKER = "&lt;!-- go-setup-card --&gt;"
+          REPO = os.environ["REPO"]
+          IDENT = r"(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)"
+          VERSION = re.compile(rf"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-{IDENT}(?:\.{IDENT})*)?", re.ASCII)
+          LOOSE = re.compile(r"[0-9A-Za-z.+-]{0,64}")
+          PART = r"[A-Za-z0-9_~-][A-Za-z0-9._~-]{0,99}"
+          MODULE = re.compile(rf"{PART}(?:/{PART}){{0,20}}")
+          FOLDER = re.compile(rf"\.|{PART}(?:/{PART}){{0,20}}")
+          SUFFIX = re.compile(r"(.*)/v([0-9]+)")
+          # In the order the checks run.
+          CODES = ["tag-exists", "no-module-line", "duplicate", "bad-version", "needs-suffix", "no-suffix", "folder", "repo"]
+          NEEDS_MODULE = {"duplicate", "needs-suffix", "no-suffix", "folder", "repo"}
+          src, out = sys.argv[1], sys.argv[2]
+
+
+          class Bad(Exception):
+              pass
+
+
+          def need(ok, why):
+              if not ok:
+                  raise Bad(why)
+
+
+          def once(pairs):
+              need(len({k for k, _ in pairs}) == len(pairs), "a key is given twice")
+              return dict(pairs)
+
+
+          def major_suffix(module):
+              s = SUFFIX.fullmatch(module)
+              return int(s.group(2)) if s and int(s.group(2)) &gt;= 2 else None
+
+
+          def check(i, m):
+              need(isinstance(m, dict), f"modules[{i}] is not an object")
+              keys = set(m)
+              need({"dir", "module", "version", "state", "problems"} &lt;= keys &lt;= {"dir", "module", "version", "state", "problems", "also_in"}, f"modules[{i}] has wrong keys")
+              need(all(isinstance(m[k], str) for k in keys - {"problems"}), f"modules[{i}] has a value that is not text")
+              codes = m["problems"]
+              need(isinstance(codes, list) and all(isinstance(c, str) and c in CODES for c in codes) and len(set(codes)) == len(codes), f"modules[{i}].problems is wrong")
+              need(m["state"] in ("ready", "first", "blocked") and (m["state"] == "blocked") == bool(codes), f"modules[{i}].state is wrong")
+              need(FOLDER.fullmatch(m["dir"]), f"modules[{i}].dir is wrong")
+              if "no-module-line" in codes:
+                  need(m["module"] == "" and not NEEDS_MODULE &amp; set(codes), f"modules[{i}].module is wrong")
+              else:
+                  need(MODULE.fullmatch(m["module"]), f"modules[{i}].module is wrong")
+              if "bad-version" in codes:
+                  need(LOOSE.fullmatch(m["version"]) and not VERSION.fullmatch(m["version"]) and not {"needs-suffix", "no-suffix"} &amp; set(codes), f"modules[{i}].version is wrong")
+              else:
+                  need(VERSION.fullmatch(m["version"]), f"modules[{i}].version is wrong")
+              need(("also_in" in m) == ("duplicate" in codes), f"modules[{i}].also_in is wrong")
+              need("also_in" not in m or FOLDER.fullmatch(m["also_in"]), f"modules[{i}].also_in is wrong")
+              need("no-suffix" not in codes or major_suffix(m["module"]), f"modules[{i}] has no /vN at the end")
+
+
+          def load():
+              info = os.lstat(src)
+              need(stat.S_ISREG(info.st_mode), "card.json is not a file")
+              need(info.st_size &lt;= 65536, "card.json is too big")
+              with open(src, "rb") as f:
+                  data = json.loads(f.read(65537).decode("utf-8"), object_pairs_hook=once)
+              need(isinstance(data, dict) and set(data) == {"schema", "modules"} and type(data["schema"]) is int and data["schema"] == 1, "the top level is wrong")
+              rows = data["modules"]
+              need(isinstance(rows, list) and len(rows) &lt;= 100, "modules is not a list of up to 100")
+              for i, m in enumerate(rows):
+                  check(i, m)
+              need(len({m["dir"] for m in rows}) == len(rows), "a folder is listed twice")
+              return rows
+
+
+          def prefix_of(m):
+              """The tag prefix: the folder, without a /vN folder that matches the module's /vN."""
+              prefix = "" if m["dir"] == "." else m["dir"]
+              s = SUFFIX.fullmatch(m["module"])
+              if s and (prefix == f"v{s.group(2)}" or prefix.endswith(f"/v{s.group(2)}")):
+                  prefix = prefix[: -len(f"v{s.group(2)}")].rstrip("/")
+              return prefix
+
+
+          def text(code, m, tag, prefix):
+              folder = "" if m["dir"] == "." else m["dir"] + "/"
+              gomod, version_file, v, module = f"{folder}go.mod", f"{folder}VERSION", m["version"], m["module"]
+              if code == "tag-exists":
+                  return f"Tag `{tag}` already exists. Set a new version in `{version_file}`."
+              if code == "no-module-line":
+                  return f"`{gomod}` has no module line."
+              if code == "duplicate":
+                  return f"`{module}` is also in `{m['also_in']}`."
+              if code == "bad-version":
+                  return f"`{version_file}` must hold one version like v1.2.0" + (f", not `{v}`." if v else ".")
+              if code == "needs-suffix":
+                  major = VERSION.fullmatch(v).group(1)
+                  return f"`{v}` needs a module path that ends in /v{major}. Change the module line in `{gomod}` and the imports inside the module."
+              if code == "no-suffix":
+                  has = major_suffix(module)
+                  return f"`{v}` can't have /v{has} at the end of the module path. Use v{has}.0.0 or later, or drop /v{has}."
+              if code == "folder":
+                  return f"The module path `{module}` must end in `/{prefix}`, the folder it is in."
+              want = f"github.com/{REPO}" + (f"/{prefix}" if prefix else "")
+              return f"The module path `{module}` must start with `{want}`."
+
+
+          def render(rows):
+              lines = [MARKER, "### Go module release", ""]
+              if not rows:
+                  return lines
+              lines += ["| Module | Tag after merge | Check |", "| --- | --- | --- |"]
+              for m in rows:
+                  prefix = prefix_of(m)
+                  tag = f"{prefix}/{m['version']}" if prefix else m["version"]
+                  codes = sorted(m["problems"], key=CODES.index)
+                  check = "&lt;br&gt;".join(f"⛔ {text(c, m, tag, prefix)}" for c in codes)
+                  check = check or ("✅ First version of this module" if m["state"] == "first" else "✅ Ready")
+                  lines.append(f"| `{m['module'] or m['dir']}` | `{tag}` | {check} |")
+              lines.append("")
+              if any(m["problems"] for m in rows):
+                  lines += ["**Fix the ⛔ rows before merge.**", ""]
+              lines += [
+                  "After merge, CI builds and tests each module, pushes its tag, and asks proxy.golang.org for it.",
+                  "Once the proxy has a version, it can't be changed or removed. To undo one, publish a new version with a `retract` line in go.mod.",
+                  "",
+              ]
+              return lines
+
+
+          try:
+              rows = load()
+              lines, state = render(rows), ("needed" if rows else "empty")
+          except (Bad, OSError, ValueError, RecursionError) as error:
+              reason = str(error) if isinstance(error, Bad) else type(error).__name__
+              print(f"::error::The card data is not valid: {reason}.")
+              lines = [MARKER, "### Go module release", "",
+                       "The card data from the Go release card run was not valid, so there is no card. See that run's log.", ""]
+              state = "invalid"
+          with open(os.path.join(out, "card.md"), "w", encoding="utf-8") as f:
+              f.write("\n".join(lines))
+          with open(os.path.join(out, "state"), "w", encoding="utf-8") as f:
+              f.write(state + "\n")
+          PY
+
+      # Takes the pull request GitHub lists on the run. A fork's pull request is
+      # not listed there, so it is then found by its branch. Either way it must
+      # still be open and point at the commit the card was made for.
+      - name: Post or update the comment
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REPO_ID: ${{ github.repository_id }}
+          PULLS: ${{ toJSON(github.event.workflow_run.pull_requests) }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          card="$RUNNER_TEMP/out/card.md"
+          state="$(cat "$RUNNER_TEMP/out/state")"
+          if [[ ! "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "The run has no commit SHA." &gt;&amp;2
+            exit 1
+          fi
+          number="$(jq -r --arg sha "$HEAD_SHA" --argjson id "$REPO_ID" \
+            'first(.[]? | select(.head.sha == $sha and .base.repo.id == $id) | .number) // empty' &lt;&lt;&lt; "$PULLS")"
+          if [[ -z "$number" ]]; then
+            number="$(gh api --method GET "repos/$REPO/pulls" -f state=open -f "head=$HEAD_OWNER:$HEAD_BRANCH" \
+              --jq ".[] | select(.head.sha == \"$HEAD_SHA\") | .number" | head -n 1)"
+          fi
+          if [[ ! "$number" =~ ^[0-9]+$ ]] || [[ "$(gh api "repos/$REPO/pulls/$number" --jq '.state + " " + .head.sha')" != "open $HEAD_SHA" ]]; then
+            echo "No open pull request points at $HEAD_SHA any more; a newer run will comment."
+            exit 0
+          fi
+          existing="$(gh api --paginate "repos/$REPO/issues/$number/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("&lt;!-- go-setup-card --&gt;"))) | .id' \
+            | head -n 1)"
+          if [[ -n "$existing" ]]; then
+            gh api --method PATCH "repos/$REPO/issues/comments/$existing" -F "body=@$card" &gt; /dev/null
+          elif [[ "$state" != empty ]]; then
+            gh api "repos/$REPO/issues/$number/comments" -F "body=@$card" &gt; /dev/null
+          fi
+          if [[ "$state" == invalid ]]; then
+            exit 1
+          fi<!-- /include --></code></pre>
+            </figure>
+
+            <figure class="code code--tall" data-lang="python" data-lines role="tabpanel" id="panel-script" aria-labelledby="tab-script">
+              <figcaption class="code__bar"><span class="code__file">.github/scripts/go-modules.py</span><span class="code__actions"><a class="code__btn" href="go/go-modules.py" download>Download</a><button class="code__btn code__copy" type="button"><span class="label">Copy</span><span class="visually-hidden"> go-modules.py</span></button></span></figcaption>
+              <pre tabindex="0"><code><!-- include: go/go-modules.py -->#!/usr/bin/env python3
+"""Finds the Go modules to release in this repository and the tag each one needs.
+
+  python3 go-modules.py plan --out plan.tsv [--packages dir1,dir2]
+  python3 go-modules.py card --base SHA --out card.json
+
+A module releases when its folder has a go.mod and a VERSION file that git
+tracks. VERSION holds one version, for example v1.2.0. A module without a
+VERSION file is never tagged.
+
+It reads only the git checkout: run it after a checkout with all tags
+(fetch-depth: 0). It never asks proxy.golang.org about a version before its
+tag exists: the proxy can then take up to 30 minutes to see the tag.
+
+Needs Python 3.9 or later and git. Put this file at .github/scripts/go-modules.py.
+"""
+import argparse
+import json
+import os
+import posixpath
+import re
+import subprocess
+import sys
+
+# A semantic version with a leading v, as Go tags need. No +build part.
+IDENT = r"(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)"
+VERSION = re.compile(rf"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-{IDENT}(?:\.{IDENT})*)?$")
+MODULE_LINE = re.compile(r'^\s*module\s+["`]?([^\s"`]+)["`]?\s*(?://.*)?$', re.M)
+SUFFIX = re.compile(r"^(.*)/v([0-9]+)$")
+
+
+def fail(message):
+    print(f"::error::{message}")
+    sys.exit(1)
+
+
+def git(*args):
+    return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
+
+
+def find_modules(repo):
+    """Every folder with a go.mod and a VERSION file, with its tag and any problem."""
+    files = set(filter(None, git("ls-files", "-z", "--", "go.mod", "*/go.mod", "VERSION", "*/VERSION").split("\0")))
+    tags = set(git("tag", "--list").split())
+    modules, seen = [], {}
+    for gomod in sorted(f for f in files if posixpath.basename(f) == "go.mod"):
+        folder = posixpath.dirname(gomod) or "."
+        version_file = "VERSION" if folder == "." else f"{folder}/VERSION"
+        if version_file not in files or "testdata" in folder.split("/") or "vendor" in folder.split("/"):
+            continue
+        with open(gomod, encoding="utf-8") as f:
+            match = MODULE_LINE.search(f.read())
+        with open(version_file, encoding="utf-8") as f:
+            version = f.read().strip()
+        module = match.group(1) if match else ""
+        problems, also_in = [], None
+        if not module:
+            problems.append(("no-module-line", f"{gomod} has no module line."))
+        elif module in seen:
+            problems.append(("duplicate", f"{module} is also in {seen[module]}."))
+            also_in = seen[module]
+        seen[module] = folder
+
+        # The tag prefix is the folder, without a /vN folder that matches the module's /vN.
+        suffix = SUFFIX.match(module)
+        prefix = "" if folder == "." else folder
+        if suffix and (prefix == f"v{suffix.group(2)}" or prefix.endswith(f"/v{suffix.group(2)}")):
+            prefix = prefix[: -len(f"v{suffix.group(2)}")].rstrip("/")
+        tag = f"{prefix}/{version}" if prefix else version
+
+        good = VERSION.match(version)
+        if not good:
+            problems.append(("bad-version", f"{version_file} must hold one version like v1.2.0, not {version!r}."))
+        elif module and not module.startswith("gopkg.in/"):
+            major = int(good.group(1))
+            has = int(suffix.group(2)) if suffix and int(suffix.group(2)) &gt;= 2 else None
+            if major &gt;= 2 and has != major:
+                problems.append(("needs-suffix", f"{version} needs a module path that ends in /v{major}. Change the module line in {gomod} and the imports inside the module."))
+            elif major &lt; 2 and has:
+                problems.append(("no-suffix", f"{version} can't have /v{has} at the end of the module path. Use v{has}.0.0 or later, or drop /v{has}."))
+        base = suffix.group(1) if suffix and int(suffix.group(2)) &gt;= 2 else module
+        if module and prefix and not base.endswith("/" + prefix):
+            problems.append(("folder", f"The module path {module} must end in /{prefix}, the folder it is in."))
+        if module and base.lower().startswith("github.com/"):
+            want = f"github.com/{repo}" + (f"/{prefix}" if prefix else "")
+            if base.lower() != want.lower():
+                problems.append(("repo", f"The module path {module} must start with {want}."))
+
+        first = not any(t.startswith(prefix + "/v") if prefix else VERSION.match(t) for t in tags)
+        modules.append({"dir": folder, "module": module, "version": version, "tag": tag, "version_file": version_file,
+                        "exists": tag in tags, "first": first, "problems": problems, "also_in": also_in})
+    return modules
+
+
+def changed_since_tag(m):
+    """True when the module folder differs from what its existing tag points at."""
+    path = "" if m["dir"] == "." else m["dir"]
+    old = subprocess.run(["git", "rev-parse", f"refs/tags/{m['tag']}^{{commit}}:{path}"], capture_output=True, text=True).stdout
+    new = subprocess.run(["git", "rev-parse", f"HEAD:{path}"], capture_output=True, text=True).stdout
+    return old.strip() != new.strip()
+
+
+def plan(args, repo):
+    modules = find_modules(repo)
+    if not modules:
+        fail("No Go modules to release. Add a VERSION file (for example v0.1.0) next to each go.mod to release.")
+    wanted = None
+    if args.packages.strip():
+        wanted = [posixpath.normpath(d.strip()).rstrip("/") or "." for d in args.packages.split(",") if d.strip()]
+        for d in wanted:
+            if not any(m["dir"] == d for m in modules):
+                fail(f"{d} is not a module folder with a VERSION file. Found: {', '.join(m['dir'] for m in modules)}")
+    rows, errors = [], []
+    summary = ["## Go modules", "", "| Module | Folder | Tag | What happens |", "| --- | --- | --- | --- |"]
+    for m in modules:
+        if wanted is not None and m["dir"] not in wanted:
+            status, note = "not-selected", "not selected"
+        elif m["exists"]:
+            status, note = "published", "tag exists, skipped"
+            if changed_since_tag(m):
+                note += ". ⚠️ The module changed since this tag: set a new version in VERSION to release it"
+                print(f"::warning::{m['module']}: {m['tag']} exists and the module changed since. Set a new version in {m['version_file']} to release it.")
+        else:
+            status, note = "new", "tested, then tagged"
+            for _, problem in m["problems"]:
+                errors.append(f"{m['dir']}: {problem}")
+        rows.append("\t".join([m["dir"], m["module"], m["version"], m["tag"], status]))
+        summary.append(f"| {m['module']} | {m['dir']} | {m['tag']} | {note} |")
+    with open(os.environ.get("GITHUB_STEP_SUMMARY") or "/dev/stdout", "a", encoding="utf-8") as f:
+        f.write("\n".join(summary) + "\n")
+    for error in errors:
+        print(f"::error::{error}")
+    if errors:
+        sys.exit(1)
+    with open(args.out, "w", encoding="utf-8") as f:
+        f.write("\n".join(rows) + "\n")
+
+
+def card(args, repo):
+    """Writes the changed modules as JSON data, never as Markdown.
+
+    go-setup-card-comment.yml checks this data and writes the comment itself.
+    """
+    changed = set(filter(None, git("diff", "--name-only", "-z", f"{args.base}...HEAD").split("\0")))
+    rows = []
+    for m in find_modules(repo):
+        if m["version_file"] not in changed:
+            continue
+        codes = [code for code, _ in m["problems"]]
+        if m["exists"]:
+            codes.insert(0, "tag-exists")
+        version = m["version"]
+        if "bad-version" in codes and not re.fullmatch(r"[0-9A-Za-z.+-]{0,64}", version):
+            version = ""
+        row = {"dir": m["dir"], "module": m["module"], "version": version,
+               "state": "blocked" if codes else ("first" if m["first"] else "ready"), "problems": codes}
+        if m["also_in"] is not None:
+            row["also_in"] = m["also_in"]
+        rows.append(row)
+    data = json.dumps({"schema": 1, "modules": rows}, indent=2)
+    with open(args.out, "w", encoding="utf-8") as f:
+        f.write(data + "\n")
+    print(data)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Find the Go modules to release.")
+    parser.add_argument("command", choices=["plan", "card"])
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--packages", default="")
+    parser.add_argument("--base")
+    parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""))
+    args = parser.parse_args()
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", args.repo):
+        fail("set GITHUB_REPOSITORY (owner/repo) or pass --repo.")
+    if args.command == "card" and not args.base:
+        fail("card needs --base.")
+    try:
+        (plan if args.command == "plan" else card)(args, args.repo)
+    except subprocess.CalledProcessError as error:
+        fail(f"git {' '.join(error.cmd[1:])} failed: {error.stderr.strip()}")
+
+
+if __name__ == "__main__":
+    main()<!-- /include --></code></pre>
+            </figure>
+          </div>
+        </section>
+
+        <section class="step" id="version" aria-labelledby="version-h">
+          <div class="step__num" aria-hidden="true">2</div>
+          <h2 id="version-h"><span class="visually-hidden">Step 2: </span>Add a VERSION file</h2>
+          <p>No account and no token. A Go version is a git tag, and CI pushes it.</p>
+          <ol>
+            <li>Next to each <code>go.mod</code> you want to publish, add a file named <code>VERSION</code> with one line, for example <code>v0.1.0</code>. A module without one is never tagged.</li>
+            <li>For <code>v2.0.0</code> and later, the module path in <code>go.mod</code> ends with the major version, for example <code>example.com/mod/v2</code>.</li>
+            <li>Add a <code>LICENSE</code> file. Without one, pkg.go.dev shows only limited information.</li>
+            <li>The repository must be public. proxy.golang.org can't download a private module.</li>
+          </ol>
+        </section>
+
+        <section class="step step--flow" id="flow" aria-labelledby="flow-h">
+          <div class="step__num" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 4v16M6 14l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <h2 id="flow-h">How a release goes</h2>
+          <figure class="flow flow--single">
+            <div class="flow__tile">
+              <ol class="flow__trunk">
+                <li class="fnode fnode--you"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V10a3 3 0 0 0-3-3h-4M13 4.5 10.5 7 13 9.5"/></svg><span class="fnode__text"><b>Open a pull request</b><small>Change the version in VERSION</small></span><span class="fnode__who">You</span></li>
+                <li class="fnode"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="15" rx="3"/><path d="M7 9h10M7 13h6"/></svg><span class="fnode__text"><b>The release card shows up</b><small>The tag each module gets, and what to fix</small></span><span class="fnode__who">CI</span></li>
+                <li class="fnode fnode--you"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M6 7.5v9M6 7.5c0 4 4 4.5 9.5 4.5"/></svg><span class="fnode__text"><b>Merge</b><small>Into your default branch</small></span><span class="fnode__who">You</span></li>
+                <li class="fnode"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 4.5v6.3l9.7 9.7 7.3-7.3-9.7-9.7H4.5a1 1 0 0 0-1 1z"/><circle cx="8" cy="8" r="1.5"/></svg><span class="fnode__text"><b>Test and tag</b><small>Build, vet and test, then push the tag, for example <code>pkg/client/v1.2.0</code></small></span><span class="fnode__who">CI</span></li>
+              </ol>
+              <ol class="flow__end">
+                <li class="fnode"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12 4 7.5"/></svg><span class="fnode__text"><b>Published</b><small>CI asks proxy.golang.org for it, so <code>go get</code> and pkg.go.dev see it. It can't be changed after that. Run by hand: Actions → Publish Go modules → Run workflow, untick Dry run</small></span><span class="fnode__who">CI</span></li>
+              </ol>
+            </div>
+          </figure>
+        </section>
+      </div>
+
+      <p class="sources-line" id="sources">Sources:
+        <a href="https://go.dev/doc/modules/publishing">publishing a module</a> ·
+        <a href="https://go.dev/doc/modules/managing-source">tags in subfolders</a> ·
+        <a href="https://go.dev/ref/mod#major-version-suffixes">major version suffixes</a> ·
+        <a href="https://go.dev/ref/mod#go-mod-file-retract">retract</a> ·
+        <a href="https://proxy.golang.org/">proxy.golang.org</a> ·
+        <a href="https://pkg.go.dev/about">pkg.go.dev</a> ·
+        <a href="https://pkg.go.dev/license-policy">license policy</a> ·
+        <a href="https://docs.github.com/en/actions/concepts/security/github_token">GITHUB_TOKEN</a> ·
+        <a href="https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow">manual runs</a> ·
+        <a href="https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows">workflow_run</a>
+      </p>
+      <p class="checked">Last checked: 2026-12-19</p>
+    </article>
+  </div>
+  </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer__inner">
+    <a class="wordmark" href="../index.html"><span>flow<span class="wordmark__b">shelf</span></span></a>
+    <p>Ready CI files for publishing packages. Tab design from <a href="https://rareui.com">Rare UI</a>.</p>
+  </div>
+</footer>
+</body>
+</html>

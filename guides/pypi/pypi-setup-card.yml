@@ -1,0 +1,57 @@
+name: PyPI setup card
+
+# Put this file at .github/workflows/pypi-setup-card.yml.
+# Looks up each package on PyPI and saves the result as data, not text.
+# pypi-setup-card-comment.yml checks the data and posts the card on the pull request.
+#
+# No secrets and a read-only token, so it is safe for pull requests from forks.
+# It reads only public data from pypi.org, and runs no code from the packages.
+
+on:
+  pull_request:
+    paths:
+      - '**/pyproject.toml'
+      - '.github/scripts/pypi-packages.py'
+      - '.github/workflows/pypi-setup-card.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pypi-setup-card-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  card:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
+
+      - name: Check each package on PyPI
+        shell: bash
+        env:
+          # The publish workflow's file name and environment, to find its uploads on PyPI.
+          PUBLISH_WORKFLOW: pypi-publish.yml
+          PUBLISH_ENVIRONMENT: pypi
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/card"
+          python .github/scripts/pypi-packages.py card --out "$RUNNER_TEMP/card/card.json"
+
+      - name: Save the card data for the comment workflow
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pypi-setup-card
+          path: ${{ runner.temp }}/card/card.json
+          retention-days: 1
+          if-no-files-found: error

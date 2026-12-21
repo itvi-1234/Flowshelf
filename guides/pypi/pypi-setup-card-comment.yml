@@ -1,0 +1,252 @@
+name: PyPI setup card comment
+
+# Put this file at .github/workflows/pypi-setup-card-comment.yml.
+# Posts the card for pypi-setup-card.yml as one comment on the pull request,
+# and updates that comment on later pushes.
+#
+# workflow_run runs this file from the default branch with a token that can
+# comment, also for pull requests from forks. It checks nothing out and runs
+# nothing from the pull request. A pull request can change the card workflow,
+# so its data is checked here and only names, versions and fixed words are
+# used. The repository, workflow file and environment come from this file.
+
+on:
+  workflow_run:
+    workflows: [PyPI setup card]
+    types: [completed]
+
+permissions: {}
+
+# One comment run per branch at a time, so two runs never both post a new comment.
+concurrency:
+  group: pypi-setup-card-comment-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - name: Download the card data
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pypi-setup-card
+          path: ${{ runner.temp }}/card-data
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      # Data that does not pass every check gives a short note instead of a card.
+      - name: Check the data and write the card
+        id: card
+        shell: python3 {0}
+        env:
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          # The publish workflow's file name and environment, for the trusted publisher.
+          PUBLISH_WORKFLOW: pypi-publish.yml
+          PUBLISH_ENVIRONMENT: pypi
+        run: |
+          import json, os, re
+
+          MARKER = "<!-- pypi-setup-card -->"
+          PYPI = "https://pypi.org"
+          MAX_BYTES = 64 * 1024
+          MAX_PACKAGES = 200
+          # Project names: ASCII letters, digits, ., _ and -, starting and ending with a letter or digit.
+          NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]{0,198}[A-Za-z0-9])?")
+          # A version as Python packaging reads it, or "dynamic" (known only after the build).
+          VERSION = re.compile(r"""
+              v?(?:[0-9]+!)?[0-9]+(?:\.[0-9]+)*
+              (?:[-_.]?(?:a|b|c|rc|alpha|beta|pre|preview)[-_.]?[0-9]*)?
+              (?:-[0-9]+|[-_.]?(?:post|rev|r)[-_.]?[0-9]*)?
+              (?:[-_.]?dev[-_.]?[0-9]*)?
+              (?:\+[a-z0-9]+(?:[-_.][a-z0-9]+)*)?
+          """, re.VERBOSE | re.IGNORECASE | re.ASCII)
+          FOLDER = re.compile(r"[A-Za-z0-9._-]{1,100}")
+          TRUST = {"new": {"-"}, "published": {"-"}, "update": {"yes", "no"}}
+          FIELDS = {"name", "version", "path", "state", "trust"}
+
+          repo = os.environ["REPO"]
+          workflow = os.environ["PUBLISH_WORKFLOW"]
+          environment = os.environ["PUBLISH_ENVIRONMENT"]
+          temp = os.environ["RUNNER_TEMP"]
+
+
+          class Bad(Exception):
+              pass
+
+
+          def unique_keys(pairs):
+              keys = [k for k, _ in pairs]
+              if len(keys) != len(set(keys)):
+                  raise Bad("a key is there twice")
+              return dict(pairs)
+
+
+          def good_path(path):
+              parts = path.split("/")
+              return path == "." or (len(path) <= 300 and all(FOLDER.fullmatch(p) and p not in (".", "..") for p in parts))
+
+
+          def normalize(name):
+              return re.sub(r"[-_.]+", "-", name).lower()
+
+
+          def load():
+              """The packages in the data, or Bad. Error text never holds values from the data."""
+              fd = os.open(os.path.join(temp, "card-data", "card.json"), os.O_RDONLY | os.O_NOFOLLOW)
+              with os.fdopen(fd, "rb") as f:
+                  raw = f.read(MAX_BYTES + 1)
+              if len(raw) > MAX_BYTES:
+                  raise Bad("the data is too big")
+              data = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_keys)
+              if not isinstance(data, dict) or set(data) != {"packages"} or not isinstance(data["packages"], list):
+                  raise Bad("the data must be an object with only a packages list")
+              packages = data["packages"]
+              if len(packages) > MAX_PACKAGES:
+                  raise Bad("too many packages")
+              seen = set()
+              for i, p in enumerate(packages, 1):
+                  if not isinstance(p, dict) or set(p) != FIELDS or not all(isinstance(v, str) for v in p.values()):
+                      raise Bad(f"package {i}: wrong fields")
+                  if not NAME.fullmatch(p["name"]):
+                      raise Bad(f"package {i}: name is not a PyPI project name")
+                  if len(p["version"]) > 64 or not (p["version"] == "dynamic" or VERSION.fullmatch(p["version"])):
+                      raise Bad(f"package {i}: version is not a Python package version")
+                  if not good_path(p["path"]):
+                      raise Bad(f"package {i}: path is not a plain folder path")
+                  if p["trust"] not in TRUST.get(p["state"], ()):
+                      raise Bad(f"package {i}: unknown state or trust")
+                  if normalize(p["name"]) in seen:
+                      raise Bad(f"package {i}: name is there twice")
+                  seen.add(normalize(p["name"]))
+              # The same order as the publish workflow: by folder.
+              return sorted(packages, key=lambda p: p["path"])
+
+
+          def render(packages):
+              fresh = [p for p in packages if p["state"] == "new"]
+              trust = [p for p in packages if p["state"] == "update" and p["trust"] == "no"]
+              ready = [p for p in packages if p["state"] == "update" and p["trust"] == "yes"]
+              owner, repository = repo.split("/", 1)
+
+              def bold(items):
+                  return [f"- **`{p['name']}`** {'(version from the build)' if p['version'] == 'dynamic' else p['version']}"
+                          for p in items]
+
+              def fields(project):
+                  return [
+                      "| Field | Value |",
+                      "| --- | --- |",
+                      *([f"| PyPI Project Name | {project} |"] if project else []),
+                      f"| Owner | {owner} |",
+                      f"| Repository name | {repository} |",
+                      f"| Workflow name | {workflow} |",
+                      f"| Environment name | {environment or '(leave empty)'} |",
+                  ]
+
+              lines = [MARKER, "### PyPI publishing", ""]
+              if not fresh and not trust:
+                  done = "Nothing to publish: every version is already on PyPI."
+                  lines += ["Nothing to set up. Merge to publish." if ready else done, ""]
+              if fresh:
+                  lines += [
+                      "**New project: add a pending publisher before merge.** On pypi.org, open "
+                      f"[Publishing]({PYPI}/manage/account/publishing/) in your account, pick **GitHub**, "
+                      "fill in these values and click **Add**. One for each project:",
+                      "",
+                      *bold(fresh),
+                      "",
+                      *fields(" / ".join(f"`{p['name']}`" for p in fresh) + (" (one each)" if len(fresh) > 1 else "")),
+                      "",
+                  ]
+                  if len(fresh) > 1:
+                      first = f"`{fresh[0]['name']}`"
+                      lines += [
+                          "**One new project per run.** PyPI makes one new project each time the publish workflow "
+                          f"runs, so a merge publishes **{first}** and skips the other new ones. Add the pending "
+                          f"publisher for **{first}** now. When it is on PyPI, add the next one and run "
+                          "**Publish to PyPI** again (Actions tab, untick **Dry run**). Repeat for each new project.",
+                          "",
+                      ]
+                  lines += ["It does not reserve the name: merge soon after.", ""]
+              if trust:
+                  lines += [
+                      "**Already on PyPI: add a trusted publisher before merge.** No upload from this workflow was found. "
+                      "On pypi.org, open **Your projects**, then **Manage**, then **Publishing**. Pick **GitHub**, "
+                      "fill in these values and click **Add**:",
+                      "",
+                      *[f"- **`{p['name']}`**: [publishing settings]({PYPI}/manage/project/{normalize(p['name'])}/settings/publishing/)"
+                        for p in trust],
+                      "",
+                      *fields(None),
+                      "",
+                      "Already added? Skip this.",
+                      "",
+                  ]
+              if ready:
+                  lines += ["**Publishes on merge:**", "", *bold(ready), ""]
+              return "\n".join(lines), bool(fresh or trust or ready)
+
+
+          try:
+              text, needed = render(load())
+          except (Bad, OSError, ValueError, RecursionError) as error:
+              reason = str(error) if isinstance(error, Bad) else type(error).__name__
+              print(f"The card data is not valid: {reason}")
+              run = os.environ.get("RUN_URL", "")
+              see = f" See the [card run]({run})." if re.fullmatch(r"https://[A-Za-z0-9./_-]+", run) else ""
+              text = "\n".join([MARKER, "### PyPI publishing", "", f"The card data was not valid, so there is no card.{see}", ""])
+              needed = True
+          os.makedirs(os.path.join(temp, "comment"), exist_ok=True)
+          with open(os.path.join(temp, "comment", "card.md"), "w", encoding="utf-8") as out:
+              out.write(text)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"needed={'true' if needed else 'false'}\n")
+
+      # A pull request from the same repository is listed on the run. One from a
+      # fork is not, so it is found by its branch. Either way it must still be
+      # open and point at the commit the card was made for.
+      - name: Post or update the comment
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REPO_ID: ${{ github.repository_id }}
+          PULL_REQUESTS: ${{ toJSON(github.event.workflow_run.pull_requests) }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          NEEDED: ${{ steps.card.outputs.needed }}
+        run: |
+          set -euo pipefail
+          card="$RUNNER_TEMP/comment/card.md"
+          if [[ ! "$HEAD_SHA" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ || ! "$REPO_ID" =~ ^[0-9]+$ ]]; then
+            echo "The run has an unexpected commit or repository id." >&2
+            exit 1
+          fi
+          number="$(jq -r --arg sha "$HEAD_SHA" --argjson id "$REPO_ID" \
+            'first(.[]? | select(.head.sha == $sha and .base.repo.id == $id) | .number) // empty' <<< "$PULL_REQUESTS")"
+          if [[ -n "$number" ]]; then
+            number="$(gh api "repos/$REPO/pulls/$number" \
+              --jq "select(.state == \"open\" and .head.sha == \"$HEAD_SHA\") | .number")"
+          else
+            number="$(gh api --method GET "repos/$REPO/pulls" -f state=open -f "head=$HEAD_OWNER:$HEAD_BRANCH" \
+              --jq ".[] | select(.head.sha == \"$HEAD_SHA\") | .number" | head -n 1)"
+          fi
+          if [[ -z "$number" ]]; then
+            echo "No open pull request points at $HEAD_SHA any more; a newer run will comment."
+            exit 0
+          fi
+          existing="$(gh api --paginate "repos/$REPO/issues/$number/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- pypi-setup-card -->"))) | .id' \
+            | head -n 1)"
+          if [[ -n "$existing" ]]; then
+            gh api --method PATCH "repos/$REPO/issues/comments/$existing" -F "body=@$card" > /dev/null
+          elif [[ "$NEEDED" == true ]]; then
+            gh api "repos/$REPO/issues/$number/comments" -F "body=@$card" > /dev/null
+          fi

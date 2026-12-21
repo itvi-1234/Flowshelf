@@ -1,0 +1,1203 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publish to Maven Central · flowshelf</title>
+<meta name="description" content="Ready GitHub Actions files that publish Maven builds to Maven Central: copy the files, add four secrets, merge.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#07080b">
+<script>
+  // Pick the theme before the page paints: ?theme= (not saved), then the saved choice, then the system setting.
+  (function () {
+    var d = document.documentElement, q = null, saved = null;
+    try { q = new URLSearchParams(location.search).get('theme'); } catch (e) {}
+    try { saved = localStorage.getItem('tp-theme'); } catch (e) {}
+    d.dataset.theme = q === 'light' || q === 'dark' ? q
+      : saved === 'light' || saved === 'dark' ? saved
+      : window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    d.classList.add('js');
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=JetBrains+Mono:wght@400..600&amp;display=swap">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/diagrams/diagrams.js" defer></script>
+<script src="../assets/site.js" defer></script>
+<script src="../assets/gooey-tabs.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <div class="wrap topbar__inner">
+    <a class="wordmark" href="../index.html"><span>flow<span class="wordmark__b">shelf</span></span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="npm.html" class="is-current">Get started</a>
+      <a href="../builder.html">Builder</a>
+    </nav>
+    <div class="topbar__end">
+      <button class="theme-toggle" type="button" aria-label="Switch theme">
+        <svg class="i-moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1Z"/></svg>
+        <svg class="i-sun" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.4M8 13.1v1.4M1.5 8h1.4M13.1 8h1.4M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap shell">
+<details class="sidebar" open>
+  <summary>Menu</summary>
+  <nav class="sidebar__inner" aria-label="Registries">
+    <p class="sidebar__title">Registries</p>
+    <ul>
+      <li><a href="npm.html">npm</a></li>
+      <li><a href="pypi.html">PyPI</a></li>
+      <li><a href="maven.html" class="is-page" aria-current="page">Maven Central</a>
+        <ol>
+              <li><a href="#files">1. Add the files</a></li>
+              <li><a href="#setup">2. Set up once</a></li>
+              <li><a href="#flow">How a release goes</a></li>
+        </ol>
+      </li>
+      <li><a href="crates.html">crates.io</a></li>
+      <li><a href="go.html">Go modules</a></li>
+    </ul>
+  </nav>
+</details>
+  <div class="shell__main">
+  <div class="guide-top">
+    <div class="frame frame--guide">
+      <canvas class="dither" aria-hidden="true"></canvas>
+      <div class="panel">
+        <div class="guide-head">
+          <div>
+            <p class="eyebrow crumbs"><a href="../index.html#registries">Registries</a> / Maven Central</p>
+            <h1>Publish to Maven Central</h1>
+            <p class="lead">Copy the files, add four secrets, merge. CI signs and uploads.</p>
+          </div>
+          <div class="tile" data-diagram="maven"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout">
+
+    <article class="content">
+      <div class="steps steps--page">
+
+        <section class="step" id="files" aria-labelledby="files-h">
+          <div class="step__num" aria-hidden="true">1</div>
+          <h2 id="files-h"><span class="visually-hidden">Step 1: </span>Add the files</h2>
+          <p>Put the first four files in your repository. Add the release profile to the <code>pom.xml</code> of each build you publish. Merge them into your default branch.</p>
+          <p>Each <code>pom.xml</code> also needs a name, description, url, license, developer and scm. The pull request card lists what is missing.</p>
+
+          <div class="filetabs">
+            <div class="filetabs__list" role="tablist" aria-label="Files">
+              <button class="filetabs__tab" type="button" role="tab" id="tab-publish" aria-controls="panel-publish" aria-selected="true">maven-publish.yml</button>
+              <button class="filetabs__tab" type="button" role="tab" id="tab-card" aria-controls="panel-card" aria-selected="false" tabindex="-1">maven-setup-card.yml</button>
+              <button class="filetabs__tab" type="button" role="tab" id="tab-comment" aria-controls="panel-comment" aria-selected="false" tabindex="-1">maven-setup-card-comment.yml</button>
+              <button class="filetabs__tab" type="button" role="tab" id="tab-script" aria-controls="panel-script" aria-selected="false" tabindex="-1">maven-packages.py</button>
+              <button class="filetabs__tab" type="button" role="tab" id="tab-profile" aria-controls="panel-profile" aria-selected="false" tabindex="-1">release profile</button>
+            </div>
+
+            <figure class="code code--tall" data-lang="yaml" data-lines role="tabpanel" id="panel-publish" aria-labelledby="tab-publish">
+              <figcaption class="code__bar"><span class="code__file">.github/workflows/maven-publish.yml</span><span class="code__actions"><a class="code__btn" href="maven/maven-publish.yml" download>Download</a><button class="code__btn code__copy" type="button"><span class="label">Copy</span><span class="visually-hidden"> maven-publish.yml</span></button></span></figcaption>
+              <pre tabindex="0"><code><!-- include: maven/maven-publish.yml -->name: Publish to Maven Central
+
+# Put this file at .github/workflows/maven-publish.yml.
+# Needs .github/scripts/maven-packages.py and the release profile in the
+# pom.xml of each build you publish.
+#
+# Merge a version bump: CI signs it and uploads it to the Central Portal.
+# Then press Publish at https://central.sonatype.com/publishing/deployments,
+# or set AUTO_PUBLISH below to 'true' to skip that.
+# Run it by hand (Actions tab): dry run is on by default.
+
+on:
+  push:
+    # Your default branch. Other branches never publish.
+    branches: [main, master]
+    paths: ['**/pom.xml']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: build and check, upload nothing'
+        type: boolean
+        default: true
+      packages:
+        description: 'Build folders, comma-separated (for example core,plugins/cli). Empty means all.'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+# One publish at a time. A running publish is never cancelled.
+# Dry runs queue on their own, so a manual dry run never pushes a waiting merge run out of the queue.
+concurrency:
+  group: maven-publish-${{ (github.event_name == 'workflow_dispatch' &amp;&amp; inputs.dry_run) &amp;&amp; 'dry-run' || 'release' }}
+  cancel-in-progress: false
+
+env:
+  # 'false': the upload waits until you press Publish in the Portal.
+  # 'true': Central publishes it by itself once its checks pass.
+  AUTO_PUBLISH: 'false'
+  # The Java version your project builds with.
+  JAVA_VERSION: '21'
+  # The Central plugin does not work with Maven 4, so Maven 3.9 is pinned.
+  MAVEN_VERSION: '3.9.16'
+  MAVEN_SHA512: 831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6
+
+jobs:
+  build:
+    name: Build and check
+    # Only the default branch publishes.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # To find this workflow's last good run.
+      actions: read
+    outputs:
+      count: ${{ steps.build.outputs.count }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Install Maven
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="apache-maven-$MAVEN_VERSION-bin.tar.gz"
+          curl -fsSL --retry 4 -o "$RUNNER_TEMP/$archive" "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$MAVEN_VERSION/$archive"
+          echo "$MAVEN_SHA512  $RUNNER_TEMP/$archive" | sha512sum --check -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/apache-maven-$MAVEN_VERSION/bin" &gt;&gt; "$GITHUB_PATH"
+
+      - name: Look each build up on Maven Central
+        shell: bash
+        env:
+          PACKAGES: ${{ inputs.packages }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          BRANCH: ${{ github.ref_name }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/maven"
+          mkdir -p "$out"
+          changed=()
+          # A merge uploads only the builds whose pom.xml changed since the last good
+          # run, so an upload that waits for Publish is not uploaded again.
+          if [[ "$EVENT" == push ]]; then
+            workflow="${WORKFLOW_REF%@*}"
+            base="$(gh api "repos/$REPO/actions/workflows/${workflow##*/}/runs?event=push&amp;branch=$BRANCH&amp;status=success&amp;per_page=20" \
+              --jq '.workflow_runs | max_by(.run_number) | .head_sha // empty')"
+            if [[ -z "$base" &amp;&amp; ! "$BEFORE" =~ ^0+$ ]]; then
+              base="$BEFORE"
+            fi
+            if [[ -n "$base" ]] &amp;&amp; gh api "repos/$REPO/compare/$base...$AFTER?per_page=1" --jq '.files[].filename' &gt; "$out/changed.txt"; then
+              # The list stops at 300 files. Then every build counts as changed.
+              if (( $(wc -l &lt; "$out/changed.txt") &lt; 300 )); then
+                changed=(--changed "$out/changed.txt")
+              fi
+            fi
+          fi
+          python3 .github/scripts/maven-packages.py plan --out "$out/plan.tsv" --packages "${PACKAGES:-}" "${changed[@]}"
+
+      - name: Build and check
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/maven"
+          root="$PWD"
+          count=0
+          # Dependencies first, so the builds that use them compile.
+          while IFS=$'\t' read -r -u 3 dir status needed _; do
+            cd "$root/$dir"
+            if [[ "$status" == upload ]]; then
+              # Jars, sources and Javadoc, as the upload makes them, without signing.
+              mvn -B -ntp -Prelease -Dgpg.skip=true install
+              count=$((count + 1))
+            elif [[ "$needed" == yes ]]; then
+              mvn -B -ntp -DskipTests install
+            fi
+          done 3&lt; "$out/plan.tsv"
+          echo "count=$count" &gt;&gt; "$GITHUB_OUTPUT"
+
+      - name: Keep the plan for the publish job
+        if: steps.build.outputs.count != '0'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: maven-plan
+          path: ${{ runner.temp }}/maven/plan.tsv
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    name: Sign and upload
+    needs: build
+    # A merge uploads. A manual run uploads only with dry run unticked.
+    if: needs.build.outputs.count != '0' &amp;&amp; (github.event_name == 'push' || inputs.dry_run == false)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: maven-central
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the plan
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: maven-plan
+          path: ${{ runner.temp }}/maven
+
+      # Writes a settings.xml with a server named central that reads the Portal token from these variables.
+      - name: Set up Java and the Portal login
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          server-id: central
+          server-username-env-var: MAVEN_CENTRAL_USERNAME
+          server-password-env-var: MAVEN_CENTRAL_PASSWORD
+
+      - name: Install Maven
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="apache-maven-$MAVEN_VERSION-bin.tar.gz"
+          curl -fsSL --retry 4 -o "$RUNNER_TEMP/$archive" "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$MAVEN_VERSION/$archive"
+          echo "$MAVEN_SHA512  $RUNNER_TEMP/$archive" | sha512sum --check -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/apache-maven-$MAVEN_VERSION/bin" &gt;&gt; "$GITHUB_PATH"
+
+      - name: Sign and upload
+        shell: bash
+        env:
+          # The Portal user token.
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          # The signing key, read by the gpg plugin's Bouncy Castle signer (-Dgpg.signer=bc).
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          deployments=https://central.sonatype.com/publishing/deployments
+          if [[ "$AUTO_PUBLISH" != true &amp;&amp; "$AUTO_PUBLISH" != false ]]; then
+            echo "::error::AUTO_PUBLISH must be 'true' or 'false'."
+            exit 1
+          fi
+          # Check the secrets before uploading anything, so a run never stops half way.
+          for name in MAVEN_CENTRAL_USERNAME MAVEN_CENTRAL_PASSWORD MAVEN_GPG_KEY MAVEN_GPG_PASSPHRASE; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Add the $name secret to the maven-central environment. Nothing was uploaded."
+              exit 1
+            fi
+          done
+          on_central() {
+            local group artifact version
+            IFS=: read -r group artifact version &lt;&lt;&lt; "$1"
+            [[ "$(curl -sS --retry 4 --retry-delay 5 -o /dev/null -w '%{http_code}' \
+              "https://repo1.maven.org/maven2/${group//.//}/$artifact/$version/$artifact-$version.pom")" == 200 ]]
+          }
+          # Prints the coordinates that are not on Maven Central yet.
+          not_on_central() {
+            local coordinate list
+            IFS=, read -r -a list &lt;&lt;&lt; "$1"
+            for coordinate in "${list[@]}"; do
+              on_central "$coordinate" || echo "$coordinate"
+            done
+          }
+
+          root="$PWD"
+          echo &gt;&gt; "$GITHUB_STEP_SUMMARY"
+          while IFS=$'\t' read -r -u 3 dir status needed coordinates; do
+            cd "$root/$dir"
+            if [[ "$status" != upload ]]; then
+              if [[ "$needed" == yes ]]; then
+                # An upload below depends on it. It builds without the secrets.
+                env -u MAVEN_CENTRAL_USERNAME -u MAVEN_CENTRAL_PASSWORD -u MAVEN_GPG_KEY -u MAVEN_GPG_PASSPHRASE \
+                  mvn -B -ntp -DskipTests install
+              fi
+              continue
+            fi
+            missing="$(not_on_central "$coordinates" | paste -sd, -)"
+            if [[ -z "$missing" ]]; then
+              echo "$dir is already on Maven Central; skipped."
+              continue
+            fi
+            # Modules already on Central are left out of the upload.
+            if ! mvn -B -ntp -Prelease -DskipTests -Dgpg.signer=bc -DignorePublishedComponents=true "-DautoPublish=$AUTO_PUBLISH" deploy; then
+              if [[ -z "$(not_on_central "$coordinates")" ]]; then
+                echo "$dir reached Maven Central from another run; skipped."
+                continue
+              fi
+              echo "::error::The Central Portal refused $dir. The Maven output above says why. If another run uploaded it, see $deployments."
+              exit 1
+            fi
+            if [[ "$AUTO_PUBLISH" == true ]]; then
+              echo "- Uploaded $dir: ${missing//,/, }. Central publishes it once its checks pass." &gt;&gt; "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- Uploaded $dir: ${missing//,/, }. Press **Publish** at $deployments." &gt;&gt; "$GITHUB_STEP_SUMMARY"
+            fi
+          done 3&lt; "$RUNNER_TEMP/maven/plan.tsv"<!-- /include --></code></pre>
+            </figure>
+
+            <figure class="code code--tall" data-lang="yaml" data-lines role="tabpanel" id="panel-card" aria-labelledby="tab-card">
+              <figcaption class="code__bar"><span class="code__file">.github/workflows/maven-setup-card.yml</span><span class="code__actions"><a class="code__btn" href="maven/maven-setup-card.yml" download>Download</a><button class="code__btn code__copy" type="button"><span class="label">Copy</span><span class="visually-hidden"> maven-setup-card.yml</span></button></span></figcaption>
+              <pre tabindex="0"><code><!-- include: maven/maven-setup-card.yml -->name: Maven setup card
+
+# Put this file at .github/workflows/maven-setup-card.yml.
+# Works out what a pull request needs before Maven Central takes it, and saves it as data.
+# maven-setup-card-comment.yml checks that data and posts the card on the pull request.
+#
+# No secrets and a read-only token, so it is safe for pull requests from forks.
+# It reads only public data from Maven Central, and runs no Maven build.
+# A pull request can change this file, so the comment workflow trusts none of its output.
+
+on:
+  pull_request:
+    paths:
+      - '**/pom.xml'
+      - '.github/scripts/maven-packages.py'
+      - '.github/workflows/maven-setup-card.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maven-setup-card-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  card:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check out the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Check each build on Maven Central
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/card"
+          # The files this pull request changes: a merge uploads only the builds whose pom.xml it changes.
+          gh api --paginate "repos/$REPO/pulls/$NUMBER/files" --jq '.[].filename' &gt; "$RUNNER_TEMP/changed.txt"
+          python3 .github/scripts/maven-packages.py card --out "$RUNNER_TEMP/card/card.json" \
+            --changed "$RUNNER_TEMP/changed.txt"
+
+      - name: Save the card data for the comment workflow
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: maven-setup-card
+          path: ${{ runner.temp }}/card/
+          retention-days: 1
+          if-no-files-found: error<!-- /include --></code></pre>
+            </figure>
+
+            <figure class="code code--tall" data-lang="yaml" data-lines role="tabpanel" id="panel-comment" aria-labelledby="tab-comment">
+              <figcaption class="code__bar"><span class="code__file">.github/workflows/maven-setup-card-comment.yml</span><span class="code__actions"><a class="code__btn" href="maven/maven-setup-card-comment.yml" download>Download</a><button class="code__btn code__copy" type="button"><span class="label">Copy</span><span class="visually-hidden"> maven-setup-card-comment.yml</span></button></span></figcaption>
+              <pre tabindex="0"><code><!-- include: maven/maven-setup-card-comment.yml -->name: Maven setup card comment
+
+# Put this file at .github/workflows/maven-setup-card-comment.yml.
+# Posts the card from maven-setup-card.yml as one comment on the pull request,
+# and updates that comment on later pushes.
+#
+# workflow_run runs this file from the default branch with a token that can
+# comment, also for pull requests from forks. It checks nothing out and runs
+# nothing from the pull request.
+# A pull request can change maven-setup-card.yml and its script, so this file
+# checks the card data and writes the comment text itself.
+
+on:
+  workflow_run:
+    workflows: [Maven setup card]
+    types: [completed]
+
+permissions: {}
+
+# One comment run per branch at a time, so two runs never both post a new comment.
+concurrency:
+  group: maven-setup-card-comment-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request' &amp;&amp; github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - name: Download the card data
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: maven-setup-card
+          path: ${{ runner.temp }}/card
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      # Only names, versions and paths that match strict patterns, and fixed
+      # words, get into the comment. Anything else gives a short note instead.
+      - name: Check the data and write the comment
+        shell: bash
+        env:
+          # Keep the same as AUTO_PUBLISH in maven-publish.yml.
+          AUTO_PUBLISH: 'false'
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/card/card.json" "$RUNNER_TEMP/body.md" "$RUNNER_TEMP/needed" &lt;&lt;'EOF'
+          import json, os, re, stat, sys
+
+          data_file, body_file, needed_file = sys.argv[1:4]
+          MARKER = "&lt;!-- maven-setup-card --&gt;"
+          DEPLOYMENTS = "https://central.sonatype.com/publishing/deployments"
+          GROUP = re.compile(r"[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*")
+          ARTIFACT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
+          VERSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]*")
+          PATH = re.compile(r"([A-Za-z0-9_][A-Za-z0-9_. -]*/)*pom\.xml")
+          MISSING = {
+              "name": "name", "description": "description", "url": "url", "license": "license",
+              "developer": "developer", "scm url": "scm url", "scm connection": "scm connection",
+              "scm developerConnection": "scm developerConnection",
+              "release profile": "the release profile (make the build's pom.xml its parent)",
+          }
+          KEYS = {"group", "artifact", "version", "path", "state", "central", "missing"}
+
+          def check() -&gt; list[dict]:
+              info = os.lstat(data_file)
+              if not stat.S_ISREG(info.st_mode) or info.st_size &gt; 65536:
+                  raise ValueError("not a file, or too big")
+              with open(data_file, encoding="utf-8") as f:
+                  data = json.load(f)
+              if not isinstance(data, dict) or set(data) != {"schema", "items"} or type(data["schema"]) is not int or data["schema"] != 1:
+                  raise ValueError("wrong top level")
+              items = data["items"]
+              if not isinstance(items, list) or len(items) &gt; 200:
+                  raise ValueError("items is not a short list")
+              for item in items:
+                  if not isinstance(item, dict) or set(item) != KEYS:
+                      raise ValueError("wrong item keys")
+                  for key, pattern, size in (("group", GROUP, 100), ("artifact", ARTIFACT, 100),
+                                             ("version", VERSION, 100), ("path", PATH, 300)):
+                      value = item[key]
+                      if not isinstance(value, str) or len(value) &gt; size or not pattern.fullmatch(value):
+                          raise ValueError(f"bad {key}")
+                  if item["state"] not in ("upload", "waiting") or item["central"] not in ("new", "known", "present"):
+                      raise ValueError("bad state or central")
+                  missing = item["missing"]
+                  if (not isinstance(missing, list) or not all(isinstance(m, str) and m in MISSING for m in missing)
+                          or len(set(missing)) != len(missing)):
+                      raise ValueError("bad missing")
+              return [i for i in items if i["state"] == "upload"] + [i for i in items if i["state"] == "waiting"]
+
+          def render(items: list[dict]) -&gt; list[str]:
+              upload = [i for i in items if i["state"] == "upload"]
+              waiting = [i for i in items if i["state"] == "waiting"]
+              fresh = [i for i in items if i["central"] == "new"]
+              bad = [f"`{i['path']}`: {', '.join(MISSING[m] for m in i['missing'])}" for i in items if i["missing"]]
+              bold = lambda some: [f"- **`{i['group']}:{i['artifact']}`** `{i['version']}`" for i in some if i["central"] != "present"]
+              lines = [MARKER, "### Maven Central publishing", ""]
+              if not items:
+                  lines += ["Nothing to publish: every version is already on Maven Central.", ""]
+              if bad:
+                  lines += ["**Fix pom.xml first.** Maven Central needs:", "", *[f"- {p}" for p in bad], ""]
+              if fresh:
+                  groups = sorted({i["group"] for i in fresh})
+                  lines += [
+                      f"**New on Maven Central.** In the Portal, click your username (top right), then **View Namespaces**. "
+                      f"The namespace that {', '.join(f'`{g}`' for g in groups)} starts with must show **Verified**.",
+                      "",
+                      *bold(fresh),
+                      "",
+                  ]
+              if upload:
+                  after = ("Central publishes it after its checks." if os.environ["AUTO_PUBLISH"] == "true"
+                           else f"Then press **Publish** at {DEPLOYMENTS}.")
+                  lines += [f"**Uploads on merge.** {after}", "", *bold(upload), ""]
+              if waiting:
+                  lines += [
+                      "**Not on Maven Central, and this pull request does not change its pom.xml**, so the merge does not upload it. "
+                      f"If its upload waits at {DEPLOYMENTS}, press **Publish** there. If not, run the publish workflow by hand.",
+                      "",
+                      *bold(waiting),
+                      "",
+                  ]
+              return lines
+
+          if os.environ["AUTO_PUBLISH"] not in ("true", "false"):
+              sys.exit("AUTO_PUBLISH must be 'true' or 'false'.")
+          try:
+              items = check()
+              lines, needed = render(items), bool(items)
+          except (OSError, ValueError, RecursionError) as error:
+              print(f"::warning::The card data is not valid: {error}")
+              lines = [MARKER, "### Maven Central publishing", "",
+                       "The card data was not valid, so there is no card. See the Maven setup card run.", ""]
+              needed = True
+          with open(body_file, "w", encoding="utf-8") as f:
+              f.write("\n".join(lines))
+          with open(needed_file, "w", encoding="utf-8") as f:
+              f.write("true" if needed else "false")
+          EOF
+
+      # The pull request number comes from GitHub, never from the card data.
+      # A fork's pull request is not listed on the run, so it is looked up by
+      # its commit. It must still be open and point at that commit.
+      - name: Post or update the comment
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          body="$RUNNER_TEMP/body.md"
+          needed="$(cat "$RUNNER_TEMP/needed")"
+          number=""
+          listed="$(jq -r '.workflow_run.pull_requests[]?.number' "$GITHUB_EVENT_PATH")"
+          if [[ -n "$listed" ]]; then
+            for n in $listed; do
+              if [[ "$n" =~ ^[0-9]+$ &amp;&amp; "$(gh api "repos/$REPO/pulls/$n" --jq '.state + " " + .head.sha')" == "open $HEAD_SHA" ]]; then
+                number="$n"
+                break
+              fi
+            done
+          else
+            number="$(gh api --paginate "repos/$REPO/pulls?state=open&amp;per_page=100" \
+              --jq '.[] | select(.head.sha == env.HEAD_SHA) | .number' | sed -n 1p)"
+          fi
+          if [[ -z "$number" ]]; then
+            echo "No open pull request points at $HEAD_SHA any more; a newer run will comment."
+            exit 0
+          fi
+          existing="$(gh api --paginate "repos/$REPO/issues/$number/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("&lt;!-- maven-setup-card --&gt;"))) | .id' \
+            | sed -n 1p)"
+          if [[ -n "$existing" ]]; then
+            gh api --method PATCH "repos/$REPO/issues/comments/$existing" -F "body=@$body" &gt; /dev/null
+          elif [[ "$needed" == true ]]; then
+            gh api "repos/$REPO/issues/$number/comments" -F "body=@$body" &gt; /dev/null
+          fi<!-- /include --></code></pre>
+            </figure>
+
+            <figure class="code code--tall" data-lang="py" data-lines role="tabpanel" id="panel-script" aria-labelledby="tab-script">
+              <figcaption class="code__bar"><span class="code__file">.github/scripts/maven-packages.py</span><span class="code__actions"><a class="code__btn" href="maven/maven-packages.py" download>Download</a><button class="code__btn code__copy" type="button"><span class="label">Copy</span><span class="visually-hidden"> maven-packages.py</span></button></span></figcaption>
+              <pre tabindex="0"><code><!-- include: maven/maven-packages.py -->#!/usr/bin/env python3
+"""Finds the Maven builds in this repository and looks each one up on Maven Central.
+
+It reads only public data from Maven Central, so it needs no token.
+
+  python3 maven-packages.py plan --out plan.tsv [--packages dir1,dir2] [--changed files.txt]
+  python3 maven-packages.py card --out card.json [--changed files.txt]
+
+A build is a pom.xml that git tracks and that is not a module of another one.
+It is published when its pom.xml, or a parent pom.xml in this repository, has
+the release profile. Its modules are published with it. Folders named test,
+tests, fixtures, examples, example, src, target and node_modules are left out.
+
+Needs Python 3.11 or later. Put this file at .github/scripts/maven-packages.py.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import posixpath
+import re
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+
+CENTRAL = "https://repo1.maven.org/maven2"
+SKIP_FOLDERS = {"test", "tests", "fixtures", "examples", "example", "src", "target", "node_modules"}
+PROPERTY = re.compile(r"\$\{([^}]+)\}")
+
+
+def fail(message: str) -&gt; None:
+    print(f"::error::{message}", file=sys.stderr)
+    sys.exit(1)
+
+
+def arguments() -&gt; dict[str, str]:
+    args, rest = {}, sys.argv[2:]
+    for i, arg in enumerate(rest):
+        if arg.startswith("--"):
+            args[arg[2:]] = rest[i + 1] if i + 1 &lt; len(rest) else ""
+    return args
+
+
+def local(tag: str) -&gt; str:
+    return tag.rsplit("}", 1)[-1]
+
+
+def child(node: ET.Element | None, name: str) -&gt; ET.Element | None:
+    if node is None:
+        return None
+    return next((c for c in node if local(c.tag) == name), None)
+
+
+def children(node: ET.Element | None, name: str) -&gt; list[ET.Element]:
+    return [c for c in node if local(c.tag) == name] if node is not None else []
+
+
+def text(node: ET.Element | None, *path: str) -&gt; str:
+    for name in path:
+        node = child(node, name)
+    return (node.text or "").strip() if node is not None else ""
+
+
+def read_pom(file: str) -&gt; dict:
+    try:
+        root = ET.parse(file).getroot()
+    except ET.ParseError as error:
+        fail(f"{file} is not valid XML: {error}")
+    parent = child(root, "parent")
+    profiles = children(child(root, "profiles"), "profile")
+    release = any(
+        text(p, "id") == "release"
+        and any(text(pl, "artifactId") == "central-publishing-maven-plugin" for pl in children(child(child(p, "build"), "plugins"), "plugin"))
+        for p in profiles
+    )
+    developers = children(child(root, "developers"), "developer")
+    return {
+        "file": file,
+        "dir": posixpath.dirname(file) or ".",
+        "groupId": text(root, "groupId"),
+        "artifactId": text(root, "artifactId"),
+        "version": text(root, "version"),
+        "packaging": text(root, "packaging") or "jar",
+        "parent": None if parent is None else {
+            "groupId": text(parent, "groupId"),
+            "artifactId": text(parent, "artifactId"),
+            "version": text(parent, "version"),
+            "relativePath": text(parent, "relativePath") if child(parent, "relativePath") is not None else "../pom.xml",
+        },
+        "modules": [(m.text or "").strip() for m in children(child(root, "modules"), "module") if (m.text or "").strip()],
+        "properties": {local(p.tag): (p.text or "").strip() for section in children(root, "properties") for p in section},
+        "release": release,
+        "name": text(root, "name"),
+        "description": text(root, "description") if child(root, "description") is not None else None,
+        "url": text(root, "url") if child(root, "url") is not None else None,
+        "license": text(child(child(root, "licenses"), "license"), "name") if child(root, "licenses") is not None else None,
+        "developer": any(any((c.text or "").strip() for c in d) for d in developers) if child(root, "developers") is not None else None,
+        # Each scm part is inherited on its own.
+        "scm url": text(root, "scm", "url") if child(child(root, "scm"), "url") is not None else None,
+        "scm connection": text(root, "scm", "connection") if child(child(root, "scm"), "connection") is not None else None,
+        "scm developerConnection": (
+            text(root, "scm", "developerConnection") if child(child(root, "scm"), "developerConnection") is not None else None
+        ),
+        # Dependencies, and BOMs it imports. Other dependencyManagement entries only pin versions.
+        "dependencies": [
+            (text(d, "groupId"), text(d, "artifactId"))
+            for section, imports_only in ((root, False), (child(root, "dependencyManagement"), True))
+            for d in children(child(section, "dependencies"), "dependency")
+            if not imports_only or text(d, "scope") == "import"
+        ],
+    }
+
+
+# Inherited from a parent pom (https://maven.apache.org/pom.html#Inheritance). name is not inherited.
+INHERITED = ["description", "url", "license", "developer", "scm url", "scm connection", "scm developerConnection"]
+
+
+class Repo:
+    def __init__(self) -&gt; None:
+        files = subprocess.run(
+            ["git", "ls-files", "-z", "--", "pom.xml", "**/pom.xml"], check=True, capture_output=True, text=True
+        ).stdout.split("\0")
+        files = [f for f in files if f and not SKIP_FOLDERS &amp; set(posixpath.dirname(f).split("/"))]
+        self.poms = {f: read_pom(f) for f in files}
+        for pom in self.poms.values():
+            pom["parentFile"] = self.find_parent(pom)
+        self.effective = {f: self.resolve(f) for f in self.poms}
+
+    def find_parent(self, pom: dict) -&gt; str | None:
+        parent = pom["parent"]
+        if not parent:
+            return None
+        rel = posixpath.normpath(posixpath.join(pom["dir"], parent["relativePath"] or "."))
+        for candidate in (rel, posixpath.join(rel, "pom.xml")):
+            found = self.poms.get(candidate)
+            if found and found["artifactId"] == parent["artifactId"]:
+                return candidate
+        for file, other in self.poms.items():
+            if other["artifactId"] == parent["artifactId"] and (other["groupId"] or (other["parent"] or {}).get("groupId")) == parent["groupId"]:
+                return file
+        return None
+
+    def chain(self, file: str) -&gt; list[dict]:
+        seen, out = set(), []
+        while file and file not in seen:
+            seen.add(file)
+            out.append(self.poms[file])
+            file = self.poms[file]["parentFile"]
+        return out
+
+    def resolve(self, file: str) -&gt; dict:
+        chain = self.chain(file)
+        pom = chain[0]
+        external = bool(chain[-1]["parent"]) and not chain[-1]["parentFile"]
+        props: dict[str, str] = {}
+        for p in reversed(chain):
+            props.update(p["properties"])
+        group = pom["groupId"] or (pom["parent"] or {}).get("groupId", "")
+        version = pom["version"] or (pom["parent"] or {}).get("version", "")
+        props.update({
+            "project.groupId": group, "pom.groupId": group, "project.artifactId": pom["artifactId"],
+            "project.version": version, "pom.version": version,
+            "project.parent.version": (pom["parent"] or {}).get("version", ""),
+            "project.parent.groupId": (pom["parent"] or {}).get("groupId", ""),
+        })
+
+        def interpolate(value: str) -&gt; str:
+            for _ in range(10):
+                value = PROPERTY.sub(lambda m: props.get(m.group(1), m.group(0)), value)
+            return value
+
+        coordinate = tuple(interpolate(v) for v in (group, pom["artifactId"], version))
+        missing = [] if pom["name"] else ["name"]
+        for key in INHERITED:
+            value = next((p[key] for p in chain if p[key] is not None), None)
+            # A parent outside this repository may set it, so only a value that is there and empty counts as missing.
+            if (value is None and not external) or value in ("", False):
+                missing.append(key)
+        return {
+            "coordinate": coordinate,
+            "packaging": pom["packaging"],
+            "missing": missing,
+            "release": any(p["release"] for p in chain),
+            "dependencies": [tuple(interpolate(x) for x in dep) for dep in pom["dependencies"]],
+            "parent": (pom["parent"]["groupId"], pom["parent"]["artifactId"]) if pom["parent"] else None,
+        }
+
+    def modules(self, file: str, seen: set[str] | None = None) -&gt; list[str]:
+        seen = seen if seen is not None else set()
+        if file in seen:
+            return []
+        seen.add(file)
+        out = [file]
+        for module in self.poms[file]["modules"]:
+            path = posixpath.normpath(posixpath.join(self.poms[file]["dir"], module))
+            target = path if path.endswith(".xml") else posixpath.join(path, "pom.xml")
+            if target.startswith("./"):
+                target = target[2:]
+            if target in self.poms:
+                out += self.modules(target, seen)
+        return out
+
+    def builds(self) -&gt; list[dict]:
+        listed = {m for f in self.poms for m in self.modules(f)[1:]}
+        found = []
+        for file in sorted(self.poms):
+            if file in listed or not self.effective[file]["release"]:
+                continue
+            files = self.modules(file)
+            artifacts = [self.effective[f] for f in files]
+            for f, art in zip(files, artifacts):
+                if any("${" in part or not part for part in art["coordinate"]):
+                    fail(f"cannot read the coordinates of {f}: {':'.join(art['coordinate'])}")
+            found.append({"dir": self.poms[file]["dir"], "files": files, "artifacts": artifacts})
+        return order(found)
+
+
+def order(builds: list[dict]) -&gt; list[dict]:
+    """Builds that others depend on come first."""
+    owner = {art["coordinate"][:2]: b["dir"] for b in builds for art in b["artifacts"]}
+    by_dir = {b["dir"]: b for b in builds}
+    for b in builds:
+        needs = set()
+        for art in b["artifacts"]:
+            for dep in art["dependencies"] + ([art["parent"]] if art["parent"] else []):
+                if owner.get(dep) not in (None, b["dir"]):
+                    needs.add(owner[dep])
+        b["needs"] = sorted(needs)
+    out, state = [], {}
+
+    def visit(d: str, path: list[str]) -&gt; None:
+        if state.get(d) == "done":
+            return
+        if state.get(d) == "busy":
+            fail("dependency cycle: " + " -&gt; ".join(path + [d]))
+        state[d] = "busy"
+        for n in by_dir[d]["needs"]:
+            visit(n, path + [d])
+        state[d] = "done"
+        out.append(by_dir[d])
+
+    for d in sorted(by_dir):
+        visit(d, [])
+    return out
+
+
+def get(url: str) -&gt; bytes | None:
+    """A file from Maven Central, or None when it is not there. Asks again when Central is busy."""
+    for attempt in range(1, 5):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "maven-packages"}), timeout=30) as response:
+                return response.read()
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                return None
+            if error.code not in (429, 500, 502, 503, 504) or attempt == 4:
+                fail(f"Maven Central answered HTTP {error.code} for {url}")
+        except (urllib.error.URLError, TimeoutError) as error:
+            if attempt == 4:
+                fail(f"could not reach Maven Central for {url}: {error}")
+        time.sleep(5 * attempt)
+    return None
+
+
+def look_up(art: dict) -&gt; dict:
+    group, artifact, version = art["coordinate"]
+    base = f"{CENTRAL}/{group.replace('.', '/')}/{artifact}"
+    on_central = get(f"{base}/{version}/{artifact}-{version}.pom") is not None
+    new = not on_central and get(f"{base}/maven-metadata.xml") is None
+    return {**art, "onCentral": on_central, "new": new}
+
+
+def look_up_all(builds: list[dict]) -&gt; None:
+    arts = [art for b in builds if not b["version"].endswith("-SNAPSHOT") for art in b["artifacts"]]
+    with ThreadPoolExecutor(8) as pool:
+        found = dict(zip([id(a) for a in arts], pool.map(look_up, arts)))
+    for b in builds:
+        b["artifacts"] = [found.get(id(a), a) for a in b["artifacts"]]
+        if b["version"].endswith("-SNAPSHOT"):
+            b["status"] = "snapshot"
+        elif all(a["onCentral"] for a in b["artifacts"]):
+            b["status"] = "published"
+        else:
+            b["status"] = "upload"
+
+
+def label(art: dict) -&gt; str:
+    return ":".join(art["coordinate"])
+
+
+def load() -&gt; list[dict]:
+    builds = Repo().builds()
+    if not builds:
+        fail("No Maven builds found. Add the release profile to the pom.xml of each build you publish.")
+    for b in builds:
+        b["version"] = b["artifacts"][0]["coordinate"][2]
+    look_up_all(builds)
+    return builds
+
+
+def problems(b: dict) -&gt; list[str]:
+    out = []
+    for f, art in zip(b["files"], b["artifacts"]):
+        missing = list(art["missing"])
+        if not art["release"]:
+            missing.append("the release profile (make the build's pom.xml its parent)")
+        if missing:
+            out.append(f"{f}: {', '.join(missing)}")
+    return out
+
+
+NOTE = {
+    "published": "already on Maven Central, skipped",
+    "snapshot": "SNAPSHOT version, skipped",
+    "not-selected": "not selected",
+    "unchanged": "pom.xml not changed since the last good run, skipped. To upload it, run this workflow by hand",
+}
+
+
+def mark_unchanged(builds: list[dict], args: dict[str, str]) -&gt; None:
+    """A merge uploads only the builds whose pom.xml it changes."""
+    if not args.get("changed"):
+        return
+    with open(args["changed"], encoding="utf-8") as f:
+        changed = {line.strip() for line in f if line.strip()}
+    for b in builds:
+        if b["status"] == "upload" and not changed &amp; set(b["files"]):
+            b["status"] = "unchanged"
+
+
+def plan(args: dict[str, str]) -&gt; None:
+    builds = load()
+    wanted = [posixpath.normpath(d.strip()) for d in args.get("packages", "").split(",") if d.strip()]
+    for d in wanted:
+        if not any(b["dir"] == d for b in builds):
+            fail(f"{d} is not a build folder. Found: {', '.join(b['dir'] for b in builds)}")
+    for b in builds:
+        if wanted and b["dir"] not in wanted:
+            b["status"] = "not-selected"
+    mark_unchanged(builds, args)
+    by_dir = {b["dir"]: b for b in builds}
+    needed: set[str] = set()
+
+    def need(d: str) -&gt; None:
+        for n in by_dir[d]["needs"]:
+            if n not in needed:
+                needed.add(n)
+                need(n)
+
+    bad = []
+    for b in builds:
+        if b["status"] == "upload":
+            need(b["dir"])
+            bad += problems(b)
+    if bad:
+        fail("Maven Central needs these in pom.xml: " + "; ".join(bad))
+    rows, summary = [], ["## Maven Central", "", "| Build | Folder | Version | What happens |", "| --- | --- | --- | --- |"]
+    for b in builds:
+        build = "yes" if b["dir"] in needed and b["status"] != "upload" else "no"
+        coords = ",".join(label(a) for a in b["artifacts"])
+        rows.append("\t".join([b["dir"], b["status"], build, coords]))
+        note = "uploads to the Central Portal" if b["status"] == "upload" else NOTE[b["status"]]
+        if b["status"] == "upload":
+            for n in b["needs"]:
+                if by_dir[n]["status"] != "upload" and not all(a.get("onCentral") for a in by_dir[n]["artifacts"]):
+                    note += f". ⚠️ Needs {n}, which is not on Maven Central yet"
+                    print(f"::warning::{b['dir']} needs {n}, which is not on Maven Central yet. Publish it in the same run.")
+        summary.append(f"| {':'.join(b['artifacts'][0]['coordinate'][:2])} | {b['dir']} | {b['version']} | {note} |")
+    with open(args["out"], "w", encoding="utf-8") as out:
+        out.write("\n".join(rows) + "\n")
+    with open(os.environ.get("GITHUB_STEP_SUMMARY") or "/dev/stdout", "a", encoding="utf-8") as out:
+        out.write("\n".join(summary) + "\n")
+
+
+def card(args: dict[str, str]) -&gt; None:
+    """Saves the card as data only. maven-setup-card-comment.yml checks it and writes the comment."""
+    builds = load()
+    mark_unchanged(builds, args)
+    items = []
+    for state, status in (("upload", "upload"), ("waiting", "unchanged")):
+        for b in builds:
+            if b["status"] != status:
+                continue
+            for f, art in zip(b["files"], b["artifacts"]):
+                missing = list(art["missing"]) + ([] if art["release"] else ["release profile"])
+                group, artifact, version = art["coordinate"]
+                central = "present" if art.get("onCentral") else "new" if art.get("new") else "known"
+                items.append({
+                    "group": group, "artifact": artifact, "version": version, "path": f,
+                    "state": state, "central": central, "missing": missing,
+                })
+    with open(args["out"], "w", encoding="utf-8") as out:
+        json.dump({"schema": 1, "items": items}, out, indent=1)
+        out.write("\n")
+    print(json.dumps(items, indent=1))
+
+
+def main() -&gt; None:
+    command = {"plan": plan, "card": card}.get(sys.argv[1] if len(sys.argv) &gt; 1 else "")
+    args = arguments()
+    if not command or not args.get("out"):
+        fail("usage: maven-packages.py plan --out FILE [--packages dirs] [--changed FILE] | card --out FILE [--changed FILE]")
+    command(args)
+
+
+if __name__ == "__main__":
+    main()<!-- /include --></code></pre>
+            </figure>
+
+            <figure class="code code--tall" data-lang="xml" data-lines role="tabpanel" id="panel-profile" aria-labelledby="tab-profile">
+              <figcaption class="code__bar"><span class="code__file">pom.xml: the release profile</span><span class="code__actions"><a class="code__btn" href="maven/maven-release-profile.xml" download>Download</a><button class="code__btn code__copy" type="button"><span class="label">Copy</span><span class="visually-hidden"> release profile</span></button></span></figcaption>
+              <pre tabindex="0"><code><!-- include: maven/maven-release-profile.xml -->&lt;!--
+  Add this to the pom.xml of each build you publish, inside &lt;project&gt;.
+  If the pom.xml already has &lt;profiles&gt;, add only the &lt;profile&gt; part.
+  In a multi-module build, add it to the top pom.xml: modules that use it
+  as their parent get it too.
+
+  maven-publish.yml runs it with mvn -Prelease. It adds the sources and
+  Javadoc jars, signs every file, and uploads to the Central Portal.
+--&gt;
+&lt;profiles&gt;
+  &lt;profile&gt;
+    &lt;id&gt;release&lt;/id&gt;
+    &lt;build&gt;
+      &lt;plugins&gt;
+        &lt;plugin&gt;
+          &lt;groupId&gt;org.apache.maven.plugins&lt;/groupId&gt;
+          &lt;artifactId&gt;maven-source-plugin&lt;/artifactId&gt;
+          &lt;version&gt;3.4.0&lt;/version&gt;
+          &lt;executions&gt;
+            &lt;execution&gt;
+              &lt;id&gt;attach-sources&lt;/id&gt;
+              &lt;goals&gt;
+                &lt;goal&gt;jar-no-fork&lt;/goal&gt;
+              &lt;/goals&gt;
+            &lt;/execution&gt;
+          &lt;/executions&gt;
+        &lt;/plugin&gt;
+        &lt;plugin&gt;
+          &lt;groupId&gt;org.apache.maven.plugins&lt;/groupId&gt;
+          &lt;artifactId&gt;maven-javadoc-plugin&lt;/artifactId&gt;
+          &lt;version&gt;3.12.0&lt;/version&gt;
+          &lt;configuration&gt;
+            &lt;doclint&gt;none&lt;/doclint&gt;
+          &lt;/configuration&gt;
+          &lt;executions&gt;
+            &lt;execution&gt;
+              &lt;id&gt;attach-javadocs&lt;/id&gt;
+              &lt;goals&gt;
+                &lt;goal&gt;jar&lt;/goal&gt;
+              &lt;/goals&gt;
+            &lt;/execution&gt;
+          &lt;/executions&gt;
+        &lt;/plugin&gt;
+        &lt;plugin&gt;
+          &lt;groupId&gt;org.apache.maven.plugins&lt;/groupId&gt;
+          &lt;artifactId&gt;maven-gpg-plugin&lt;/artifactId&gt;
+          &lt;version&gt;3.2.8&lt;/version&gt;
+          &lt;executions&gt;
+            &lt;execution&gt;
+              &lt;id&gt;sign-artifacts&lt;/id&gt;
+              &lt;phase&gt;verify&lt;/phase&gt;
+              &lt;goals&gt;
+                &lt;goal&gt;sign&lt;/goal&gt;
+              &lt;/goals&gt;
+            &lt;/execution&gt;
+          &lt;/executions&gt;
+        &lt;/plugin&gt;
+        &lt;plugin&gt;
+          &lt;groupId&gt;org.sonatype.central&lt;/groupId&gt;
+          &lt;artifactId&gt;central-publishing-maven-plugin&lt;/artifactId&gt;
+          &lt;version&gt;0.12.0&lt;/version&gt;
+          &lt;extensions&gt;true&lt;/extensions&gt;
+          &lt;configuration&gt;
+            &lt;publishingServerId&gt;central&lt;/publishingServerId&gt;
+          &lt;/configuration&gt;
+        &lt;/plugin&gt;
+      &lt;/plugins&gt;
+    &lt;/build&gt;
+  &lt;/profile&gt;
+&lt;/profiles&gt;<!-- /include --></code></pre>
+            </figure>
+          </div>
+        </section>
+
+        <section class="step" id="setup" aria-labelledby="setup-h">
+          <div class="step__num" aria-hidden="true">2</div>
+          <h2 id="setup-h"><span class="visually-hidden">Step 2: </span>Set up once</h2>
+
+          <h3>On central.sonatype.com</h3>
+          <ol>
+            <li>Sign in. Click your username (top right), then <strong>View Namespaces</strong>. The start of your groupId must be there and show <strong>Verified</strong>. Signed in with GitHub? <code>io.github.&lt;your username&gt;</code> is often there already.</li>
+            <li>To add a domain: <strong>Add Namespace</strong>, enter it, and click <strong>Submit</strong>. Add the Verification Key as a DNS TXT record on the domain. Then click <strong>Verify Namespace</strong> and <strong>Confirm</strong>.</li>
+            <li>Open <a href="https://central.sonatype.com/usertoken">central.sonatype.com/usertoken</a> and click <strong>Generate User Token</strong>. Pick a name and an expiration date. Copy the username and password: they are shown only once.</li>
+          </ol>
+
+          <h3>On your computer: a signing key</h3>
+          <p>Make a key, send its public half to a key server, then print the private key to copy.</p>
+          <figure class="code" data-lang="sh">
+            <figcaption class="code__bar"><span class="code__file">Terminal</span><span class="code__actions"><button class="code__btn code__copy" type="button"><span class="label">Copy</span><span class="visually-hidden"> signing key commands</span></button></span></figcaption>
+            <pre tabindex="0"><code>gpg --gen-key
+gpg --list-keys
+gpg --keyserver keyserver.ubuntu.com --send-keys &lt;KEYID&gt;
+gpg --armor --export-secret-keys &lt;KEYID&gt;</code></pre>
+          </figure>
+
+          <h3>On GitHub, in your repository</h3>
+          <ol>
+            <li><strong>Settings</strong>, then <strong>Environments</strong>, then <strong>New environment</strong>. Name it <code>maven-central</code> and click <strong>Configure environment</strong>.</li>
+            <li>Click <strong>Add environment secret</strong> four times:
+              <ul>
+                <li><code>MAVEN_CENTRAL_USERNAME</code>: the token username</li>
+                <li><code>MAVEN_CENTRAL_PASSWORD</code>: the token password</li>
+                <li><code>MAVEN_GPG_KEY</code>: the private key, every line</li>
+                <li><code>MAVEN_GPG_PASSPHRASE</code>: the key's passphrase</li>
+              </ul>
+            </li>
+          </ol>
+        </section>
+
+        <section class="step step--flow" id="flow" aria-labelledby="flow-h">
+          <div class="step__num" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 4v16M6 14l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <h2 id="flow-h">How a release goes</h2>
+          <figure class="flow">
+            <div class="flow__tile">
+              <ol class="flow__trunk">
+                <li class="fnode fnode--you"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V10a3 3 0 0 0-3-3h-4M13 4.5 10.5 7 13 9.5"/></svg><span class="fnode__text"><b>Open a pull request</b><small>New build or version bump</small></span><span class="fnode__who">You</span></li>
+                <li class="fnode"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="15" rx="3"/><path d="M7 9h10M7 13h6"/></svg><span class="fnode__text"><b>The publishing card shows up</b><small>It lists what to fix in pom.xml</small></span><span class="fnode__who">CI</span></li>
+              </ol>
+              <div class="flow__fork">
+                <ol class="flow__branch" aria-label="Manual publish">
+                  <li class="fnode fnode--tag">Manual publish</li>
+                  <li class="fnode"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M6 7.5v9M6 7.5c0 4 4 4.5 9.5 4.5"/></svg><span class="fnode__text"><b>Merge</b><small>CI signs it and uploads it to the Portal</small></span><span class="fnode__who">CI</span></li>
+                  <li class="fnode fnode--you"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="3"/><path d="M9 12h6"/></svg><span class="fnode__text"><b>Press Publish</b><small><a href="https://central.sonatype.com/publishing/deployments">Portal deployments</a> → Publish</small></span><span class="fnode__who">You</span></li>
+                </ol>
+                <ol class="flow__branch" aria-label="Auto publish">
+                  <li class="fnode fnode--tag">Auto publish</li>
+                  <li class="fnode"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M6 7.5v9M6 7.5c0 4 4 4.5 9.5 4.5"/></svg><span class="fnode__text"><b>Merge</b><small>CI signs it and uploads it to the Portal</small></span><span class="fnode__who">CI</span></li>
+                  <li class="fnode"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="fnode__text"><b>Central checks and publishes</b><small>Set AUTO_PUBLISH to 'true' in both workflow files</small></span><span class="fnode__who">CI</span></li>
+                </ol>
+              </div>
+              <ol class="flow__end">
+                <li class="fnode"><svg class="fnode__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12 4 7.5"/></svg><span class="fnode__text"><b>Published</b><small>On Maven Central. Run by hand: Actions → Publish to Maven Central → Run workflow, untick Dry run</small></span><span class="fnode__who">CI</span></li>
+              </ol>
+            </div>
+          </figure>
+        </section>
+      </div>
+
+      <p class="sources-line" id="sources">Sources:
+        <a href="https://central.sonatype.org/register/namespace/">namespaces</a> ·
+        <a href="https://central.sonatype.org/publish/generate-portal-token/">Portal tokens</a> ·
+        <a href="https://central.sonatype.org/publish/requirements/">requirements</a> ·
+        <a href="https://central.sonatype.org/publish/requirements/gpg/">GPG keys</a> ·
+        <a href="https://central.sonatype.org/publish/publish-portal-maven/">Central Maven plugin</a> ·
+        <a href="https://central.sonatype.org/publish/publish-portal-guide/">publishing in the Portal</a> ·
+        <a href="https://maven.apache.org/plugins/maven-gpg-plugin/sign-mojo.html">gpg plugin signer</a> ·
+        <a href="https://github.com/actions/setup-java/blob/main/docs/advanced-usage.md">setup-java</a> ·
+        <a href="https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments">GitHub environments</a> ·
+        <a href="https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets">GitHub secrets</a> ·
+        <a href="https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow">manual runs</a> ·
+        <a href="https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows">workflow_run</a>
+      </p>
+      <p class="checked">Last checked: 2026-12-19</p>
+    </article>
+  </div>
+  </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer__inner">
+    <a class="wordmark" href="../index.html"><span>flow<span class="wordmark__b">shelf</span></span></a>
+    <p>Ready CI files for publishing packages. Tab design from <a href="https://rareui.com">Rare UI</a>.</p>
+  </div>
+</footer>
+</body>
+</html>

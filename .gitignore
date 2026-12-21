@@ -1,0 +1,10 @@
+# Work notes, kept out of the repo
+HANDOFF.md
+typed-verify-findings.json
+
+# Test output
+tests/browser/out/
+
+__pycache__/
+*.pyc
+.DS_Store

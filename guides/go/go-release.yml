@@ -1,0 +1,212 @@
+name: Publish Go modules
+
+# Put this file at .github/workflows/go-release.yml.
+# Needs .github/scripts/go-modules.py.
+# Public repositories only: proxy.golang.org can't download a private module.
+#
+# A Go module version is a git tag. A module releases when its folder has a
+# go.mod and a VERSION file, for example v1.2.0. In a subfolder the tag gets
+# the folder in front: sub/v1.2.0.
+#
+# Merge a change to VERSION: CI builds and tests the module, pushes the tag,
+# and asks proxy.golang.org for it, so go get and pkg.go.dev see it.
+# Run it by hand (Actions tab): dry run is on by default.
+#
+# A tag that exists is never moved or deleted. Once the proxy has a version,
+# it can't be changed: publish a new version, and retract the bad one in go.mod.
+
+on:
+  push:
+    # Your default branch. Other branches never publish.
+    branches: [main, master]
+    paths: ['**/VERSION']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: build and test, push no tag'
+        type: boolean
+        default: true
+      packages:
+        description: 'Module folders, comma-separated (for example . or pkg/client). Empty means all.'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+# One release at a time. A running release is never cancelled.
+# Dry runs queue on their own, so a manual dry run never pushes a waiting merge run out of the queue.
+concurrency:
+  group: go-release-${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && 'dry-run' || 'release' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and test
+    # Only the default branch publishes.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      count: ${{ steps.test.outputs.count }}
+    steps:
+      # All history and tags, to see which versions are tagged already.
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+
+      - name: Find the modules and their tags
+        shell: bash
+        env:
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/go"
+          python3 .github/scripts/go-modules.py plan --out "$RUNNER_TEMP/go/plan.tsv" --packages "${PACKAGES:-}"
+
+      # Change the commands here if your modules need more to build or test.
+      - name: Build and test each new version
+        id: test
+        shell: bash
+        env:
+          # Each module on its own, as go get sees it.
+          GOWORK: 'off'
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/go"
+          root="$PWD"
+          : > "$out/release.tsv"
+          while IFS=$'\t' read -r -u 3 dir module version tag status; do
+            if [[ "$status" != new ]]; then
+              continue
+            fi
+            echo "::group::$module $version"
+            cd "$root/$dir"
+            # A module with no Go packages has nothing to build or test.
+            packages="$(go list ./...)"
+            if [[ -n "$packages" ]]; then
+              go build ./...
+              go vet ./...
+              go test ./...
+            fi
+            cd "$root"
+            echo "::endgroup::"
+            printf '%s\t%s\t%s\n' "$module" "$version" "$tag" >> "$out/release.tsv"
+          done 3< "$out/plan.tsv"
+          echo "count=$(wc -l < "$out/release.tsv")" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the list for the tag job
+        if: steps.test.outputs.count != '0'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go-release
+          path: ${{ runner.temp }}/go/release.tsv
+          retention-days: 1
+          if-no-files-found: error
+
+  tag:
+    name: Tag and publish
+    needs: build
+    # A merge publishes. A manual run publishes only with dry run unticked.
+    if: needs.build.outputs.count != '0' && (github.event_name == 'push' || inputs.dry_run == false)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      # Push the tags. Nothing else.
+      contents: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the list
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: go-release
+          path: ${{ runner.temp }}/go
+
+      # Tags go on the commit the build job tested. All new tags are pushed
+      # together, or none. A tag pushed with GITHUB_TOKEN starts no other workflow.
+      - name: Push the tags
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          remote="https://x-access-token:${GH_TOKEN}@${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}.git"
+          git ls-remote --tags "$remote" > "$RUNNER_TEMP/go/remote-tags"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          new=()
+          : > "$RUNNER_TEMP/go/fetch.tsv"
+          while IFS=$'\t' read -r -u 3 module version tag; do
+            # The commit a tag points at (the ^{} line for an annotated tag).
+            at="$(awk -v ref="refs/tags/$tag" '$2 == ref || $2 == ref "^{}" { sha = $1 } END { print sha }' "$RUNNER_TEMP/go/remote-tags")"
+            if [[ -n "$at" && "$at" != "$COMMIT" ]]; then
+              echo "::warning::$tag already exists on another commit. It is never moved; set a new version in VERSION."
+              continue
+            fi
+            if [[ -z "$at" ]]; then
+              git tag -a "$tag" "$COMMIT" -m "$module $version"
+              new+=("refs/tags/$tag")
+            fi
+            printf '%s\t%s\t%s\n' "$module" "$version" "$tag" >> "$RUNNER_TEMP/go/fetch.tsv"
+          done 3< "$RUNNER_TEMP/go/release.tsv"
+          if [[ ${#new[@]} -gt 0 ]]; then
+            # Without --force, git refuses to replace a tag that appeared in the meantime.
+            git push --atomic "$remote" "${new[@]}"
+          fi
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+
+      # Fetching a version through proxy.golang.org makes it show up for go get
+      # and on pkg.go.dev.
+      - name: Ask proxy.golang.org for each version
+        shell: bash
+        env:
+          GOPROXY: https://proxy.golang.org
+          GOWORK: 'off'
+          GOFLAGS: ''
+          GOPRIVATE: ''
+          GONOPROXY: ''
+          GONOSUMDB: ''
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          failed=0
+          echo >> "$GITHUB_STEP_SUMMARY"
+          while IFS=$'\t' read -r -u 3 module version tag; do
+            ok=false
+            for attempt in 1 2 3 4; do
+              if go list -m "$module@$version"; then
+                ok=true
+                break
+              fi
+              if [[ "$attempt" -lt 4 ]]; then
+                sleep $((attempt * 15))
+              fi
+            done
+            if [[ "$ok" == true ]]; then
+              echo "- Published $module@$version (tag $tag): https://pkg.go.dev/$module@$version" >> "$GITHUB_STEP_SUMMARY"
+            else
+              failed=1
+              echo "::error::proxy.golang.org could not fetch $module@$version. The tag $tag is pushed. Run: GOPROXY=proxy.golang.org go list -m $module@$version"
+            fi
+          done 3< "$RUNNER_TEMP/go/fetch.tsv"
+          exit "$failed"

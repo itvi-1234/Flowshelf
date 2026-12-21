@@ -1,0 +1,223 @@
+name: crates.io setup card comment
+
+# Put this file at .github/workflows/crates-setup-card-comment.yml.
+# Posts the card for crates-setup-card.yml as one comment on the pull request,
+# and updates that comment on later pushes.
+#
+# workflow_run runs this file from the default branch with a token that can
+# comment, also for pull requests from forks. It checks nothing out and runs
+# nothing from the pull request. A pull request can change the card workflow,
+# so its data is checked here and only names, versions and fixed words are
+# used. The repository, workflow file and environment come from this file.
+
+on:
+  workflow_run:
+    workflows: [crates.io setup card]
+    types: [completed]
+
+permissions: {}
+
+# One comment run per branch at a time, so two runs never both post a new comment.
+concurrency:
+  group: crates-setup-card-comment-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - name: Download the card data
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: crates-setup-card
+          path: ${{ runner.temp }}/card-data
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      # Data that does not pass every check gives a short note instead of a card.
+      - name: Check the data and write the card
+        id: card
+        shell: python3 {0}
+        env:
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          # The publish workflow's file name and environment, for the trusted publisher.
+          PUBLISH_WORKFLOW: crates-publish.yml
+          PUBLISH_ENVIRONMENT: crates-io
+        run: |
+          import json, os, re
+
+          MARKER = "<!-- crates-setup-card -->"
+          MAX_BYTES = 64 * 1024
+          MAX_CRATES = 200
+          NEW_CRATE_BURST = 5  # crates.io: 5 new crates at once, then 1 every 10 minutes
+          # crates.io names: ASCII letters, digits, - and _, starting with a letter, at most 64 long.
+          NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}")
+          IDENT = r"[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*"
+          VERSION = re.compile(rf"(?:0|[1-9][0-9]{{0,8}})(?:\.(?:0|[1-9][0-9]{{0,8}})){{2}}(?:-{IDENT})?(?:\+{IDENT})?")
+          FOLDER = re.compile(r"[A-Za-z0-9._-]{1,100}")
+          TRUST = {"new": {"-"}, "published": {"-"}, "update": {"yes", "no"}}
+          FIELDS = {"name", "version", "path", "state", "trust"}
+
+          repo = os.environ["REPO"]
+          workflow = os.environ["PUBLISH_WORKFLOW"]
+          environment = os.environ["PUBLISH_ENVIRONMENT"]
+          temp = os.environ["RUNNER_TEMP"]
+
+
+          class Bad(Exception):
+              pass
+
+
+          def unique_keys(pairs):
+              keys = [k for k, _ in pairs]
+              if len(keys) != len(set(keys)):
+                  raise Bad("a key is there twice")
+              return dict(pairs)
+
+
+          def good_path(path):
+              parts = path.split("/")
+              return path == "." or (len(path) <= 300 and all(FOLDER.fullmatch(p) and p not in (".", "..") for p in parts))
+
+
+          def load():
+              """The crates in the data, or Bad. Error text never holds values from the data."""
+              fd = os.open(os.path.join(temp, "card-data", "card.json"), os.O_RDONLY | os.O_NOFOLLOW)
+              with os.fdopen(fd, "rb") as f:
+                  raw = f.read(MAX_BYTES + 1)
+              if len(raw) > MAX_BYTES:
+                  raise Bad("the data is too big")
+              data = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_keys)
+              if not isinstance(data, dict) or set(data) != {"crates"} or not isinstance(data["crates"], list):
+                  raise Bad("the data must be an object with only a crates list")
+              crates = data["crates"]
+              if len(crates) > MAX_CRATES:
+                  raise Bad("too many crates")
+              seen = set()
+              for i, c in enumerate(crates, 1):
+                  if not isinstance(c, dict) or set(c) != FIELDS or not all(isinstance(v, str) for v in c.values()):
+                      raise Bad(f"crate {i}: wrong fields")
+                  if not NAME.fullmatch(c["name"]):
+                      raise Bad(f"crate {i}: name is not a crates.io name")
+                  if len(c["version"]) > 64 or not VERSION.fullmatch(c["version"]):
+                      raise Bad(f"crate {i}: version is not a semver version")
+                  if not good_path(c["path"]):
+                      raise Bad(f"crate {i}: path is not a plain folder path")
+                  if c["trust"] not in TRUST.get(c["state"], ()):
+                      raise Bad(f"crate {i}: unknown state or trust")
+                  key = c["name"].lower().replace("_", "-")
+                  if key in seen:
+                      raise Bad(f"crate {i}: name is there twice")
+                  seen.add(key)
+              return crates
+
+
+          def render(crates):
+              fresh = [c for c in crates if c["state"] == "new"]
+              trust = [c for c in crates if c["state"] == "update" and c["trust"] == "no"]
+              ready = [c for c in crates if c["state"] == "update" and c["trust"] == "yes"]
+              lines = [MARKER, "### crates.io publishing", ""]
+              if not fresh and not trust:
+                  done = "Nothing to publish: every version is already on crates.io."
+                  lines += ["Nothing to set up. Merge to publish." if ready else done, ""]
+              if fresh:
+                  lines += [
+                      "**New crate. Nothing to do before merge.** After merge, CI publishes the first release with the "
+                      f"`CRATES_IO_TOKEN` secret{f' in the `{environment}` environment' if environment else ''}.",
+                      "",
+                      *[f"- **{c['name']}** {c['version']}" for c in fresh],
+                      "",
+                  ]
+                  if len(fresh) > NEW_CRATE_BURST:
+                      lines += [
+                          f"crates.io takes {NEW_CRATE_BURST} new crates at once, then 1 every 10 minutes. "
+                          "If CI stops at the limit, run the workflow again later: crates already on crates.io are skipped.",
+                          "",
+                      ]
+              if trust:
+                  owner, name = repo.split("/", 1)
+                  values = [("Repository owner", owner), ("Repository name", name), ("Workflow filename", workflow)]
+                  if environment:
+                      values.append(("Environment name", environment))
+                  lines += [
+                      "**Before merge, add a trusted publisher, once per crate.** Open each crate's settings. "
+                      "Under **Trusted Publishing**, click **Add**:",
+                      "",
+                      *[f"- [{c['name']}](https://crates.io/crates/{c['name']}/settings) {c['version']}" for c in trust],
+                      "",
+                      "Fill in:",
+                      "",
+                      "- Publisher: **GitHub**",
+                      *[f"- {label}: `{value}`" for label, value in values],
+                      "",
+                      "Already added? Skip this.",
+                      "",
+                  ]
+              if ready:
+                  lines += ["**Publishes on merge:**", "", *[f"- **{c['name']}** {c['version']}" for c in ready], ""]
+              return "\n".join(lines), bool(fresh or trust or ready)
+
+
+          try:
+              text, needed = render(load())
+          except (Bad, OSError, ValueError, RecursionError) as error:
+              reason = str(error) if isinstance(error, Bad) else type(error).__name__
+              print(f"The card data is not valid: {reason}")
+              run = os.environ.get("RUN_URL", "")
+              see = f" See the [card run]({run})." if re.fullmatch(r"https://[A-Za-z0-9./_-]+", run) else ""
+              text = "\n".join([MARKER, "### crates.io publishing", "", f"The card data was not valid, so there is no card.{see}", ""])
+              needed = True
+          os.makedirs(os.path.join(temp, "comment"), exist_ok=True)
+          with open(os.path.join(temp, "comment", "card.md"), "w", encoding="utf-8") as out:
+              out.write(text)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"needed={'true' if needed else 'false'}\n")
+
+      # A pull request from the same repository is listed on the run. One from a
+      # fork is not, so it is found by its branch. Either way it must still be
+      # open and point at the commit the card was made for.
+      - name: Post or update the comment
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REPO_ID: ${{ github.repository_id }}
+          PULL_REQUESTS: ${{ toJSON(github.event.workflow_run.pull_requests) }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          NEEDED: ${{ steps.card.outputs.needed }}
+        run: |
+          set -euo pipefail
+          card="$RUNNER_TEMP/comment/card.md"
+          if [[ ! "$HEAD_SHA" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ || ! "$REPO_ID" =~ ^[0-9]+$ ]]; then
+            echo "The run has an unexpected commit or repository id." >&2
+            exit 1
+          fi
+          number="$(jq -r --arg sha "$HEAD_SHA" --argjson id "$REPO_ID" \
+            'first(.[]? | select(.head.sha == $sha and .base.repo.id == $id) | .number) // empty' <<< "$PULL_REQUESTS")"
+          if [[ -n "$number" ]]; then
+            number="$(gh api "repos/$REPO/pulls/$number" \
+              --jq "select(.state == \"open\" and .head.sha == \"$HEAD_SHA\") | .number")"
+          else
+            number="$(gh api --method GET "repos/$REPO/pulls" -f state=open -f "head=$HEAD_OWNER:$HEAD_BRANCH" \
+              --jq ".[] | select(.head.sha == \"$HEAD_SHA\") | .number" | head -n 1)"
+          fi
+          if [[ -z "$number" ]]; then
+            echo "No open pull request points at $HEAD_SHA any more; a newer run will comment."
+            exit 0
+          fi
+          existing="$(gh api --paginate "repos/$REPO/issues/$number/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- crates-setup-card -->"))) | .id' \
+            | head -n 1)"
+          if [[ -n "$existing" ]]; then
+            gh api --method PATCH "repos/$REPO/issues/comments/$existing" -F "body=@$card" > /dev/null
+          elif [[ "$NEEDED" == true ]]; then
+            gh api "repos/$REPO/issues/$number/comments" -F "body=@$card" > /dev/null
+          fi

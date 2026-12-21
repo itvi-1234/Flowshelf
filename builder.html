@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workflow builder · flowshelf</title>
+<meta name="description" content="Join small and big blocks on a canvas and get a GitHub Actions workflow. Big blocks are the tested files from the flowshelf guides.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#07080b">
+<script>
+  // Pick the theme before the page paints: ?theme= (not saved), then the saved choice, then the system setting.
+  (function () {
+    var d = document.documentElement, q = null, saved = null;
+    try { q = new URLSearchParams(location.search).get('theme'); } catch (e) {}
+    try { saved = localStorage.getItem('tp-theme'); } catch (e) {}
+    d.dataset.theme = q === 'light' || q === 'dark' ? q
+      : saved === 'light' || saved === 'dark' ? saved
+      : window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    d.classList.add('js');
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=JetBrains+Mono:wght@400..600&amp;display=swap">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/builder/builder.css">
+<script src="assets/site.js" defer></script>
+<script src="assets/builder/blocks-data.js" defer></script>
+<script src="assets/builder/action-meta.js" defer></script>
+<script src="assets/builder/compile.js" defer></script>
+<script src="assets/builder/editor.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <div class="wrap topbar__inner">
+    <a class="wordmark" href="index.html"><span>flow<span class="wordmark__b">shelf</span></span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="guides/npm.html">Get started</a>
+      <a href="builder.html" class="is-current" aria-current="page">Builder</a>
+    </nav>
+    <div class="topbar__end">
+      <button class="theme-toggle" type="button" aria-label="Switch theme">
+        <svg class="i-moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1Z"/></svg>
+        <svg class="i-sun" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.4M8 13.1v1.4M1.5 8h1.4M13.1 8h1.4M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap bld" data-builder>
+    <div class="bld__head">
+      <div class="bld__intro">
+        <p class="eyebrow">Workflow builder · preview</p>
+        <h1>Join blocks, get a workflow</h1>
+        <p class="bld__lead">Pick blocks, join them with lines, and copy the GitHub Actions file. A big block is the tested file from a guide, as it is.</p>
+      </div>
+      <div class="bld__tools">
+        <div class="bld__toolrow">
+          <label class="bld__tool">
+            <span>Start from a ready-made flow</span>
+            <select data-template aria-describedby="bld-tpl-desc"><option value="">Pick one</option></select>
+          </label>
+          <button class="bbtn" type="button" data-load>Load</button>
+          <button class="bbtn" type="button" data-tidy>Line up</button>
+          <button class="bbtn" type="button" data-clear>Start again</button>
+        </div>
+        <p class="bld__tpldesc" id="bld-tpl-desc" data-template-desc></p>
+        <div class="bld__ask" role="group" aria-labelledby="bld-ask-text" data-ask hidden>
+          <span id="bld-ask-text" data-ask-text></span>
+          <button class="bbtn bbtn--primary" type="button" data-ask-ok>Load</button>
+          <button class="bbtn" type="button" data-ask-cancel>Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <noscript><p class="bld__noscript">The builder needs JavaScript. The <a href="guides/npm.html">guides</a> work without it.</p></noscript>
+
+    <div class="bld__grid">
+      <aside class="bpal" aria-label="Blocks" data-palette></aside>
+
+      <section class="bld__stage" aria-label="Canvas">
+        <div class="bld__canvas" data-canvas tabindex="-1">
+          <div class="bld__world" data-world>
+            <svg class="bld__edges" data-edges aria-hidden="true" focusable="false"></svg>
+            <div class="bld__nodes" data-nodes></div>
+          </div>
+        </div>
+        <div class="bld__zoom" role="group" aria-label="Zoom">
+          <button class="bbtn" type="button" data-zoom="out" aria-label="Zoom out">&minus;</button>
+          <button class="bbtn" type="button" data-zoom="in" aria-label="Zoom in">+</button>
+          <button class="bbtn" type="button" data-fit>Show all</button>
+        </div>
+        <p class="bld__toast" data-toast hidden></p>
+      </section>
+    </div>
+
+    <section class="bld__out" aria-label="Settings and files">
+      <div class="bld__side">
+        <aside class="bpanel" aria-label="Selected block" data-panel></aside>
+        <div class="bprob" data-problems></div>
+      </div>
+      <div class="bld__files">
+        <div class="filetabs__list bld__tabs" role="tablist" aria-label="Files" data-filetabs></div>
+        <figure class="code code--tall" data-lang="yaml" data-lines data-output role="tabpanel">
+          <figcaption class="code__bar">
+            <span class="code__file">file</span>
+            <span class="code__actions">
+              <button class="code__btn" type="button" data-download><span class="label">Download</span></button>
+              <button class="code__btn code__copy" type="button"><span class="label">Copy</span></button>
+            </span>
+          </figcaption>
+          <pre tabindex="0"><code></code></pre>
+        </figure>
+      </div>
+    </section>
+
+    <p class="visually-hidden" role="status" data-status></p>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer__inner">
+    <a class="wordmark" href="index.html"><span>flow<span class="wordmark__b">shelf</span></span></a>
+    <p>Ready CI files for publishing packages.</p>
+  </div>
+</footer>
+</body>
+</html>

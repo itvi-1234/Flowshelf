@@ -1,0 +1,59 @@
+name: Maven setup card
+
+# Put this file at .github/workflows/maven-setup-card.yml.
+# Works out what a pull request needs before Maven Central takes it, and saves it as data.
+# maven-setup-card-comment.yml checks that data and posts the card on the pull request.
+#
+# No secrets and a read-only token, so it is safe for pull requests from forks.
+# It reads only public data from Maven Central, and runs no Maven build.
+# A pull request can change this file, so the comment workflow trusts none of its output.
+
+on:
+  pull_request:
+    paths:
+      - '**/pom.xml'
+      - '.github/scripts/maven-packages.py'
+      - '.github/workflows/maven-setup-card.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maven-setup-card-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  card:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check out the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Check each build on Maven Central
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/card"
+          # The files this pull request changes: a merge uploads only the builds whose pom.xml it changes.
+          gh api --paginate "repos/$REPO/pulls/$NUMBER/files" --jq '.[].filename' > "$RUNNER_TEMP/changed.txt"
+          python3 .github/scripts/maven-packages.py card --out "$RUNNER_TEMP/card/card.json" \
+            --changed "$RUNNER_TEMP/changed.txt"
+
+      - name: Save the card data for the comment workflow
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: maven-setup-card
+          path: ${{ runner.temp }}/card/
+          retention-days: 1
+          if-no-files-found: error

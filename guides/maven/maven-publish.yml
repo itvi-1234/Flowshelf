@@ -1,0 +1,257 @@
+name: Publish to Maven Central
+
+# Put this file at .github/workflows/maven-publish.yml.
+# Needs .github/scripts/maven-packages.py and the release profile in the
+# pom.xml of each build you publish.
+#
+# Merge a version bump: CI signs it and uploads it to the Central Portal.
+# Then press Publish at https://central.sonatype.com/publishing/deployments,
+# or set AUTO_PUBLISH below to 'true' to skip that.
+# Run it by hand (Actions tab): dry run is on by default.
+
+on:
+  push:
+    # Your default branch. Other branches never publish.
+    branches: [main, master]
+    paths: ['**/pom.xml']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: build and check, upload nothing'
+        type: boolean
+        default: true
+      packages:
+        description: 'Build folders, comma-separated (for example core,plugins/cli). Empty means all.'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+# One publish at a time. A running publish is never cancelled.
+# Dry runs queue on their own, so a manual dry run never pushes a waiting merge run out of the queue.
+concurrency:
+  group: maven-publish-${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && 'dry-run' || 'release' }}
+  cancel-in-progress: false
+
+env:
+  # 'false': the upload waits until you press Publish in the Portal.
+  # 'true': Central publishes it by itself once its checks pass.
+  AUTO_PUBLISH: 'false'
+  # The Java version your project builds with.
+  JAVA_VERSION: '21'
+  # The Central plugin does not work with Maven 4, so Maven 3.9 is pinned.
+  MAVEN_VERSION: '3.9.16'
+  MAVEN_SHA512: 831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6
+
+jobs:
+  build:
+    name: Build and check
+    # Only the default branch publishes.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # To find this workflow's last good run.
+      actions: read
+    outputs:
+      count: ${{ steps.build.outputs.count }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Install Maven
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="apache-maven-$MAVEN_VERSION-bin.tar.gz"
+          curl -fsSL --retry 4 -o "$RUNNER_TEMP/$archive" "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$MAVEN_VERSION/$archive"
+          echo "$MAVEN_SHA512  $RUNNER_TEMP/$archive" | sha512sum --check -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/apache-maven-$MAVEN_VERSION/bin" >> "$GITHUB_PATH"
+
+      - name: Look each build up on Maven Central
+        shell: bash
+        env:
+          PACKAGES: ${{ inputs.packages }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          BRANCH: ${{ github.ref_name }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/maven"
+          mkdir -p "$out"
+          changed=()
+          # A merge uploads only the builds whose pom.xml changed since the last good
+          # run, so an upload that waits for Publish is not uploaded again.
+          if [[ "$EVENT" == push ]]; then
+            workflow="${WORKFLOW_REF%@*}"
+            base="$(gh api "repos/$REPO/actions/workflows/${workflow##*/}/runs?event=push&branch=$BRANCH&status=success&per_page=20" \
+              --jq '.workflow_runs | max_by(.run_number) | .head_sha // empty')"
+            if [[ -z "$base" && ! "$BEFORE" =~ ^0+$ ]]; then
+              base="$BEFORE"
+            fi
+            if [[ -n "$base" ]] && gh api "repos/$REPO/compare/$base...$AFTER?per_page=1" --jq '.files[].filename' > "$out/changed.txt"; then
+              # The list stops at 300 files. Then every build counts as changed.
+              if (( $(wc -l < "$out/changed.txt") < 300 )); then
+                changed=(--changed "$out/changed.txt")
+              fi
+            fi
+          fi
+          python3 .github/scripts/maven-packages.py plan --out "$out/plan.tsv" --packages "${PACKAGES:-}" "${changed[@]}"
+
+      - name: Build and check
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/maven"
+          root="$PWD"
+          count=0
+          # Dependencies first, so the builds that use them compile.
+          while IFS=$'\t' read -r -u 3 dir status needed _; do
+            cd "$root/$dir"
+            if [[ "$status" == upload ]]; then
+              # Jars, sources and Javadoc, as the upload makes them, without signing.
+              mvn -B -ntp -Prelease -Dgpg.skip=true install
+              count=$((count + 1))
+            elif [[ "$needed" == yes ]]; then
+              mvn -B -ntp -DskipTests install
+            fi
+          done 3< "$out/plan.tsv"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the plan for the publish job
+        if: steps.build.outputs.count != '0'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: maven-plan
+          path: ${{ runner.temp }}/maven/plan.tsv
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    name: Sign and upload
+    needs: build
+    # A merge uploads. A manual run uploads only with dry run unticked.
+    if: needs.build.outputs.count != '0' && (github.event_name == 'push' || inputs.dry_run == false)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: maven-central
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the plan
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: maven-plan
+          path: ${{ runner.temp }}/maven
+
+      # Writes a settings.xml with a server named central that reads the Portal token from these variables.
+      - name: Set up Java and the Portal login
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          server-id: central
+          server-username-env-var: MAVEN_CENTRAL_USERNAME
+          server-password-env-var: MAVEN_CENTRAL_PASSWORD
+
+      - name: Install Maven
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="apache-maven-$MAVEN_VERSION-bin.tar.gz"
+          curl -fsSL --retry 4 -o "$RUNNER_TEMP/$archive" "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$MAVEN_VERSION/$archive"
+          echo "$MAVEN_SHA512  $RUNNER_TEMP/$archive" | sha512sum --check -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/apache-maven-$MAVEN_VERSION/bin" >> "$GITHUB_PATH"
+
+      - name: Sign and upload
+        shell: bash
+        env:
+          # The Portal user token.
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          # The signing key, read by the gpg plugin's Bouncy Castle signer (-Dgpg.signer=bc).
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          deployments=https://central.sonatype.com/publishing/deployments
+          if [[ "$AUTO_PUBLISH" != true && "$AUTO_PUBLISH" != false ]]; then
+            echo "::error::AUTO_PUBLISH must be 'true' or 'false'."
+            exit 1
+          fi
+          # Check the secrets before uploading anything, so a run never stops half way.
+          for name in MAVEN_CENTRAL_USERNAME MAVEN_CENTRAL_PASSWORD MAVEN_GPG_KEY MAVEN_GPG_PASSPHRASE; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Add the $name secret to the maven-central environment. Nothing was uploaded."
+              exit 1
+            fi
+          done
+          on_central() {
+            local group artifact version
+            IFS=: read -r group artifact version <<< "$1"
+            [[ "$(curl -sS --retry 4 --retry-delay 5 -o /dev/null -w '%{http_code}' \
+              "https://repo1.maven.org/maven2/${group//.//}/$artifact/$version/$artifact-$version.pom")" == 200 ]]
+          }
+          # Prints the coordinates that are not on Maven Central yet.
+          not_on_central() {
+            local coordinate list
+            IFS=, read -r -a list <<< "$1"
+            for coordinate in "${list[@]}"; do
+              on_central "$coordinate" || echo "$coordinate"
+            done
+          }
+
+          root="$PWD"
+          echo >> "$GITHUB_STEP_SUMMARY"
+          while IFS=$'\t' read -r -u 3 dir status needed coordinates; do
+            cd "$root/$dir"
+            if [[ "$status" != upload ]]; then
+              if [[ "$needed" == yes ]]; then
+                # An upload below depends on it. It builds without the secrets.
+                env -u MAVEN_CENTRAL_USERNAME -u MAVEN_CENTRAL_PASSWORD -u MAVEN_GPG_KEY -u MAVEN_GPG_PASSPHRASE \
+                  mvn -B -ntp -DskipTests install
+              fi
+              continue
+            fi
+            missing="$(not_on_central "$coordinates" | paste -sd, -)"
+            if [[ -z "$missing" ]]; then
+              echo "$dir is already on Maven Central; skipped."
+              continue
+            fi
+            # Modules already on Central are left out of the upload.
+            if ! mvn -B -ntp -Prelease -DskipTests -Dgpg.signer=bc -DignorePublishedComponents=true "-DautoPublish=$AUTO_PUBLISH" deploy; then
+              if [[ -z "$(not_on_central "$coordinates")" ]]; then
+                echo "$dir reached Maven Central from another run; skipped."
+                continue
+              fi
+              echo "::error::The Central Portal refused $dir. The Maven output above says why. If another run uploaded it, see $deployments."
+              exit 1
+            fi
+            if [[ "$AUTO_PUBLISH" == true ]]; then
+              echo "- Uploaded $dir: ${missing//,/, }. Central publishes it once its checks pass." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- Uploaded $dir: ${missing//,/, }. Press **Publish** at $deployments." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done 3< "$RUNNER_TEMP/maven/plan.tsv"
