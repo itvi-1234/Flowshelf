@@ -51,7 +51,7 @@ if (!lint) console.log('SKIP actionlint: not found (set ACTIONLINT or put it on 
 // What actionlint says about the workflows, '' when nothing.
 export function lintAll(results: CompileResult[]): string {
   if (!lint) return '';
-  const dir = mkdtempSync(join(tmpdir(), 'flowshelf-more-'));
+  const dir = mkdtempSync(join(tmpdir(), 'shipblocks-more-'));
   try {
     const paths = results.flatMap((r, i) => r.files.filter((f) => f.path.startsWith('.github/workflows/')).map((f) => {
       const p = join(dir, String(i), f.path);

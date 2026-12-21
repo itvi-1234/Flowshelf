@@ -1,4 +1,4 @@
-/* flowshelf builder: what the user types as owner/repo@version, and the action.yml of a
+/* shipblocks builder: what the user types as owner/repo@version, and the action.yml of a
    GitHub action. No DOM here, so it also runs in Node for checks.
 
    parseActionYaml reads the part of YAML that action.yml files use: block maps and lists,

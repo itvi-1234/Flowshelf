@@ -178,7 +178,7 @@ test('two blocks never deploy to the same Pages site', () => {
 // ---------- the scripts, with programs that only write down what they are asked ----------
 interface Ran { code: number; calls: string[]; out: string }
 function bash(script: string, stubs: Record<string, string>, env: Record<string, string>, files: Record<string, string> = {}): Ran {
-  const dir = mkdtempSync(join(tmpdir(), 'flowshelf-run-')), log = join(dir, 'log'), output = join(dir, 'output');
+  const dir = mkdtempSync(join(tmpdir(), 'shipblocks-run-')), log = join(dir, 'log'), output = join(dir, 'output');
   try {
     mkdirSync(join(dir, 'bin'));
     mkdirSync(join(dir, 'work/release-files'), { recursive: true });

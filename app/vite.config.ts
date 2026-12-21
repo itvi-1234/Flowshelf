@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { REPO_DIR, sitePlugin } from './scripts/site-plugin.ts';
 
-// BASE_PATH is the sub-path the site is served from, for example /Flowshelf/ on GitHub Pages.
+// BASE_PATH is the sub-path the site is served from, for example /shipblocks/ on GitHub Pages.
 function basePath(): string {
   const raw = process.env.BASE_PATH?.trim() || '/';
   return '/' + raw.replace(/^\/+|\/+$/g, '') + (raw.replace(/\//g, '') ? '/' : '');
