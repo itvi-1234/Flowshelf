@@ -1,0 +1,80 @@
+name: Site
+
+# Pull requests: check and build. Main: check, build and put the site on GitHub Pages.
+# The repo setting Pages > Source must be "GitHub Actions".
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+# A new push stops the old run of the same pull request. A run on main is never stopped halfway.
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Check and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: read # configure-pages reads the site's address
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: app/package.json
+      - run: npm ci
+      - run: npm run typecheck
+
+      # The tests lint every workflow the builder makes. Go checks the download against its
+      # public checksum database.
+      - name: Install actionlint
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          echo "ACTIONLINT=$(go env GOPATH)/bin/actionlint" >> "$GITHUB_ENV"
+      - name: Lint this repo's workflows
+        working-directory: .
+        run: '"$ACTIONLINT"'
+      - run: npm test
+
+      - name: Read the Pages address
+        id: pages
+        if: github.ref == 'refs/heads/main'
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      # Off main there may be no Pages address, so use the usual one: /<repo name>.
+      # On main the base path can be empty (own domain), so it comes last.
+      - run: npm run build
+        env:
+          BASE_PATH: ${{ github.ref != 'refs/heads/main' && format('/{0}', github.event.repository.name) || steps.pages.outputs.base_path }}
+
+      - name: Keep the built site for the deploy job
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: app/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
