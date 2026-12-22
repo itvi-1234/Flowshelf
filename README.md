@@ -35,19 +35,19 @@
 - **Check a workflow:** finds risky parts in a workflow file and offers fixes.
 - **Explain an error:** finds known failures in a publish log and says how to fix them.
 
-## Screenshots
+## See it work
 
-**Workflow builder**
+**Workflow builder:** add blocks, change their settings, then press Play.
 
-![The workflow builder while Play runs: blocks on the canvas, the workflow file beside them](docs/screenshots/play.webp)
+![Blocks added one by one to make an npm publish workflow, its settings opened, then Play shows the run step by step](docs/demos/builder.gif)
 
-**Check a workflow**
+**Check a workflow:** see the risky parts of a file and fix them.
 
-![A workflow file with the problems found in it and a fix for each](docs/screenshots/check.webp)
+![An example workflow is checked, problems are fixed one by one and all at once, then the file opens as blocks](docs/demos/check.gif)
 
-**Explain an error**
+**Explain an error:** paste a failed log and see how to fix it.
 
-![A publish log, the known error in it and how to fix it](docs/screenshots/errors.webp)
+![An npm log and a PyPI log are explained, then the list of known errors opens](docs/demos/errors.gif)
 
 ## How it is made
 
