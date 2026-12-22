@@ -2,6 +2,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { readFileSync } from 'node:fs';
 import { REPO_DIR, sitePlugin } from './scripts/site-plugin.ts';
 
 // BASE_PATH is the sub-path the site is served from, for example /Shipblocks/ on GitHub Pages.
@@ -22,11 +23,23 @@ function siteUrl(base: string): string {
   return u.href;
 }
 
+// The repo the site links to, from "repository" in package.json.
+function repoUrl(): string {
+  const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { repository?: string | { url?: string } };
+  const raw = typeof pkg.repository === 'string' ? pkg.repository : pkg.repository?.url ?? '';
+  const u = new URL(raw.replace(/^git\+/, '').replace(/\.git$/, ''));
+  if (u.protocol !== 'https:') throw new Error('repository in package.json must be an https address: ' + raw);
+  return u.href.replace(/\/$/, '');
+}
+
 const base = basePath();
 
 export default defineConfig({
   base,
-  define: { 'import.meta.env.SITE_URL': JSON.stringify(siteUrl(base)) },
+  define: {
+    'import.meta.env.SITE_URL': JSON.stringify(siteUrl(base)),
+    'import.meta.env.REPO_URL': JSON.stringify(repoUrl()),
+  },
   // Each page is its own HTML file: unknown paths get a 404, not the home page.
   appType: 'mpa',
   plugins: [react(), tailwindcss(), sitePlugin()],

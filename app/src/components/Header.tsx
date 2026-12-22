@@ -1,5 +1,6 @@
 import type { Route } from '../routes.ts';
 import { url } from '../lib/url.ts';
+import { GitHubLink } from './GitHubLink.tsx';
 import { ThemeToggle } from './ThemeToggle.tsx';
 import { Wordmark } from './Wordmark.tsx';
 
@@ -28,6 +29,7 @@ export function Header({ route }: { route: Route }) {
           })}
         </nav>
         <div className="topbar__end">
+          <GitHubLink />
           <ThemeToggle />
         </div>
       </div>

@@ -57,13 +57,13 @@
 .nav a:hover { color: var(--text); }
 .nav a.is-current { color: var(--text); border-bottom-color: var(--accent); }
 .topbar__end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
-.theme-toggle {
+.theme-toggle, .gh-link {
   display: inline-grid; place-items: center; width: 40px; height: 40px;
   border-radius: var(--radius-sm); border: 1px solid var(--border);
   background: transparent; color: var(--text-muted); cursor: pointer;
 }
-.theme-toggle:hover { color: var(--text); background: var(--bg-raised); }
-.theme-toggle svg { width: 16px; height: 16px; }
+.theme-toggle:hover, .gh-link:hover { color: var(--text); background: var(--bg-raised); }
+.theme-toggle svg, .gh-link svg { width: 16px; height: 16px; }
 .theme-toggle .i-sun { display: none; }
 [data-theme="light"] .theme-toggle .i-sun { display: block; }
 [data-theme="light"] .theme-toggle .i-moon { display: none; }
@@ -77,6 +77,7 @@
   .topbar__inner { gap: 10px; }
   .nav { gap: 11px; font-size: 13px; }
   .topbar .theme-toggle { width: 32px; }
+  .topbar .gh-link { display: none; }
 }
 
 /* ---------- dither frame + panel ---------- */
