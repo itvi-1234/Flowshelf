@@ -6,7 +6,7 @@ import type { Rule, Use } from './rules.ts';
 import { url } from '../lib/url.ts';
 
 // Our own texts: the parts between ` marks are code.
-function Text({ children }: { children: string }) {
+export function Text({ children }: { children: string }) {
   return children.split('`').map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part));
 }
 

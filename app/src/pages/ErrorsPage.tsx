@@ -1,9 +1,10 @@
 import type { ClipboardEvent, DragEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { Answer } from '../errors/Answer.tsx';
+import { Answer, Text } from '../errors/Answer.tsx';
 import { MAX_LOG } from '../errors/clean.ts';
 import { EXAMPLES } from '../errors/examples.ts';
 import { explain } from '../errors/explain.ts';
+import { RULES } from '../errors/rules.ts';
 import type { Report } from '../errors/explain.ts';
 import '../styles/errors.css';
 
@@ -13,6 +14,25 @@ const MAX_IN_BOX = 200_000;
 const MAX_FILE = 100_000_000;
 
 const size = (n: number): string => (n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1000)) + ' KB');
+
+// The errors this page knows, by registry. The list is in the page on disk, so search engines can read it.
+const AREAS = [...new Set(RULES.map((r) => r.area))];
+const KNOWN = AREAS.map((area) => ({ area, rules: RULES.filter((r) => r.area === area) }));
+
+function Known() {
+  return (
+    <section className="err__known" aria-labelledby="err-known">
+      <h2 id="err-known">Errors this page knows</h2>
+      <p>{RULES.length} errors of publish runs on GitHub Actions, each with its cause and how to fix it.</p>
+      {KNOWN.map((k) => (
+        <details key={k.area}>
+          <summary>{k.area} ({k.rules.length})</summary>
+          <ul>{k.rules.map((r) => <li key={r.id}><Text>{r.title}</Text></li>)}</ul>
+        </details>
+      ))}
+    </section>
+  );
+}
 
 export function ErrorsPage() {
   const box = useRef<HTMLTextAreaElement>(null);
@@ -150,6 +170,7 @@ export function ErrorsPage() {
           <Answer report={report} reading={reading} />
         </div>
       </div>
+      <Known />
     </div>
   );
 }

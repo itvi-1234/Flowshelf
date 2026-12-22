@@ -22,6 +22,7 @@ describe('static files', () => {
   test('favicon, logos and every guide folder are copied', () => {
     const names = staticFiles().map((f) => f.fileName);
     expect(names).toContain('assets/favicon.svg');
+    expect(names).toContain('assets/og.png');
     for (const reg of REGISTRIES) expect(names.some((n) => n.startsWith(`guides/${reg}/`))).toBe(true);
   });
 });

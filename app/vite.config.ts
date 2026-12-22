@@ -10,8 +10,23 @@ function basePath(): string {
   return '/' + raw.replace(/^\/+|\/+$/g, '') + (raw.replace(/\//g, '') ? '/' : '');
 }
 
+// SITE_URL is the full address of the home page, for canonical links, link previews and the sitemap,
+// such as https://itvi-1234.github.io/Shipblocks/. Its path must be the base path. Without it the
+// pages get none of these (dev, tests).
+function siteUrl(base: string): string {
+  const raw = process.env.SITE_URL?.trim();
+  if (!raw) return '';
+  const u = new URL(raw.endsWith('/') ? raw : raw + '/');
+  if (u.search || u.hash) throw new Error('SITE_URL must be a plain address: ' + raw);
+  if (u.pathname !== base) throw new Error(`SITE_URL ${raw} must end with the base path ${base}`);
+  return u.href;
+}
+
+const base = basePath();
+
 export default defineConfig({
-  base: basePath(),
+  base,
+  define: { 'import.meta.env.SITE_URL': JSON.stringify(siteUrl(base)) },
   // Each page is its own HTML file: unknown paths get a 404, not the home page.
   appType: 'mpa',
   plugins: [react(), tailwindcss(), sitePlugin()],
