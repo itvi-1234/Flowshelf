@@ -43,11 +43,11 @@
 
 **Check a workflow:** see the risky parts of a file and fix them.
 
-![An example workflow is checked, problems are fixed one by one and all at once, then the file opens as blocks](docs/demos/check.webp)
+![A workflow file with the problems found in it and a fix for each](docs/screenshots/check.webp)
 
 **Explain an error:** paste a failed log and see how to fix it.
 
-![An npm log and a PyPI log are explained, then the list of known errors opens](docs/demos/errors.webp)
+![A publish log, the known error in it and how to fix it](docs/screenshots/errors.webp)
 
 ## How it is made
 
