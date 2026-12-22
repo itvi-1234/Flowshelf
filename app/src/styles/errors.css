@@ -60,3 +60,13 @@
 @media (max-width: 899px) { .err__cols { grid-template-columns: minmax(0, 1fr); } .err__box { height: 220px; } }
 @media (pointer: coarse) { .err__btn { min-height: 40px; } }
 @media (forced-colors: active) { .err__line.is-hit { border-left-color: Highlight; } }
+
+/* The list of known errors under the tool. */
+.err__known { margin-top: 48px; max-width: 72ch; }
+.err__known h2 { font-size: var(--text-h2, 20px); font-weight: 600; letter-spacing: -.015em; margin: 0 0 8px; }
+.err__known > p { color: var(--text-muted); margin: 0 0 12px; }
+.err__known details { border-top: 1px solid var(--border); }
+.err__known details:last-child { border-bottom: 1px solid var(--border); }
+.err__known summary { padding: 10px 0; cursor: pointer; font-weight: 500; }
+.err__known ul { margin: 0 0 12px; padding-left: 20px; color: var(--text-muted); }
+.err__known li { margin: 2px 0; }

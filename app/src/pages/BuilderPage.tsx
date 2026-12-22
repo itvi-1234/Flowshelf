@@ -27,6 +27,16 @@ export function BuilderPage() {
         <h1 className="sr-only">Workflow builder</h1>
         <div className="w-[216px] flex-none border-r border-border bg-panel max-[899px]:hidden" />
         <div className="flex-1 p-6 text-sm text-muted">
+          {/* What the builder does, in the page on disk: it shows until the builder is up, and search engines can read it. */}
+          <div className="max-w-[60ch] space-y-2">
+            <p>Join blocks on a canvas and get a GitHub Actions workflow file.</p>
+            <ul className="list-disc space-y-1 pl-5">
+              <li>Start from a template, or from a public repo on GitHub.</li>
+              <li>Ready blocks publish to npm, PyPI, Maven Central, crates.io and Go.</li>
+              <li>Play shows what GitHub does with your file and why. Nothing really runs.</li>
+              <li>Copy the file, or download it.</li>
+            </ul>
+          </div>
           <noscript>
             The builder needs JavaScript. The <a className="text-accent-text underline" href={url('guides/npm.html')}>guides</a> work without it.
           </noscript>
