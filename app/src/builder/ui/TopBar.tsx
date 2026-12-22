@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { url } from '../../lib/url.ts';
 import { ThemeToggle } from '../../components/ThemeToggle.tsx';
+import { GitHubLink } from '../../components/GitHubLink.tsx';
 import { TEMPLATES, TEMPLATE_GROUPS } from '../core/builder.ts';
 import { PlayControls } from '../play/PlayControls.tsx';
 import { ShareMenu } from '../share/ShareMenu.tsx';
@@ -79,6 +80,7 @@ export function TopBar({ onRepo, narrow }: { onRepo: () => void; narrow: boolean
       <div className="btop__play"><PlayControls /></div>
       <div className="btop__end">
         <ShareMenu />
+        <GitHubLink />
         <Popup label="Help" name="help" icon="help" right>
           {() => (
             <ul className="bpop__help">

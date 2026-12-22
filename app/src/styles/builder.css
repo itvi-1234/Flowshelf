@@ -77,7 +77,7 @@
 .btop__end { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .btop__small { display: none; }
 .btop__link { padding: 6px 9px; font-size: 13px; font-weight: 500; color: var(--text-muted); border-radius: var(--radius-xs); }
-.btop .theme-toggle { width: 32px; height: 32px; border-color: transparent; border-radius: var(--radius-xs); }
+.btop .theme-toggle, .btop .gh-link { width: 32px; height: 32px; border-color: transparent; border-radius: var(--radius-xs); }
 .btop__link:hover { color: var(--text); background: var(--bg-raised); }
 
 .bpop { position: relative; }
@@ -269,7 +269,7 @@
 @media (max-width: 1279px) { .btop__lbl { display: none; } }
 /* Room for the text of a preview run. The Saved text stays for screen readers. */
 @media (min-width: 900px) and (max-width: 1099px) { .btop__word { display: none; } .btop__saved { gap: 0; font-size: 0; } }
-@media (min-width: 900px) and (max-width: 999px) { .btop__link { display: none; } }
+@media (min-width: 900px) and (max-width: 999px) { .btop__link, .btop .gh-link { display: none; } }
 @media (max-width: 899px) {
   /* The settings are a sheet over the page here (z-index 20): menus and questions go above it. */
   .btop { z-index: 21; flex-wrap: wrap; padding-block: 6px; }
@@ -283,7 +283,7 @@
   .bpal { width: 100%; border-right: 0; }
   .bpal__item { padding-block: 10px; }
 }
-@media (max-width: 699px) { .btop__link { display: none; } }
+@media (max-width: 699px) { .btop__link, .btop .gh-link { display: none; } }
 @media (max-width: 639px) { .btop__word { display: none; } }
 @media (max-width: 379px) { .btop .btop__tools .bbtn:not(.bbtn--icon) { padding-inline: 6px; } }
 @media (max-width: 559px) {

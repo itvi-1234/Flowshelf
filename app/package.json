@@ -4,6 +4,10 @@
   "private": true,
   "description": "shipblocks site: React, Vite, TypeScript, Tailwind, pre-rendered to static HTML",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/itvi-1234/Shipblocks"
+  },
   "engines": {
     "node": "^22.18.0 || ^24.0.0 || >=26.0.0"
   },
