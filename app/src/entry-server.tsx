@@ -10,6 +10,8 @@ import { THEME_HEAD_SCRIPT } from './lib/theme.ts';
 import { url } from './lib/url.ts';
 import { seoHead, sitemapXml } from './lib/seo.ts';
 import { SITE_URL } from './lib/site.ts';
+// The font file for Latin text. The page asks for it at once, so text shows in its own font sooner.
+import interLatin from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
 
 export { routes, routePath } from './routes.ts';
 
@@ -45,6 +47,7 @@ export function render(path: string): Rendered {
     `<title>${escapeHtml(route.title)}</title>`,
     `<meta name="description" content="${escapeHtml(route.description)}">`,
     `<link rel="icon" href="${escapeHtml(url('assets/favicon.svg'))}" type="image/svg+xml">`,
+    `<link rel="preload" href="${escapeHtml(interLatin)}" as="font" type="font/woff2" crossorigin>`,
     ...seoHead(route, SITE_URL),
   ].join('\n');
   return { html, head, routeId: route.id };
