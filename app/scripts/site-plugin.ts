@@ -1,7 +1,7 @@
 // Vite plugin for the site:
 // - start (build, dev and test): stops with an error when a guide file no longer has the shape
 //   the builder's blocks expect.
-// - build: adds the favicon, the logos and the guide workflow files to dist/ at their old URLs
+// - build: adds the favicon, the logos, the link preview picture and the guide workflow files to dist/ at their old URLs
 //   (assets/<file>, guides/<registry>/<file>), so links and downloads keep working.
 // - dev: serves those same files, and renders each page on the server like the real build does.
 
@@ -18,7 +18,8 @@ import { readGuideFiles } from './guide-files.ts';
 export const APP_DIR = fileURLToPath(new URL('..', import.meta.url));
 export const REPO_DIR = path.resolve(APP_DIR, '..');
 
-const ASSET_FILES = ['favicon.svg', 'logo-dark.svg', 'logo-light.svg'];
+// og.png is the picture of a link preview (src/lib/seo.ts).
+const ASSET_FILES = ['favicon.svg', 'logo-dark.svg', 'logo-light.svg', 'og.png'];
 
 export type StaticFile = { fileName: string; source: string };
 
@@ -45,7 +46,7 @@ export function staticFiles(repo: string = REPO_DIR): StaticFile[] {
   return out;
 }
 
-const TYPES: Record<string, string> = { '.svg': 'image/svg+xml', '.html': 'text/html; charset=utf-8' };
+const TYPES: Record<string, string> = { '.svg': 'image/svg+xml', '.png': 'image/png', '.html': 'text/html; charset=utf-8' };
 
 function contentType(file: string): string {
   return TYPES[path.extname(file)] ?? 'text/plain; charset=utf-8';

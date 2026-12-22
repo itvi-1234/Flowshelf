@@ -25,4 +25,12 @@ for (const route of mod.routes) {
   console.log('pre-rendered dist/' + route.file);
 }
 
+const map = mod.sitemap();
+if (map) {
+  writeFileSync(path.join(DIST, 'sitemap.xml'), map);
+  console.log('wrote dist/sitemap.xml');
+} else {
+  console.log('no SITE_URL: no sitemap, canonical links or link previews');
+}
+
 rmSync(SSR_DIR, { recursive: true, force: true });

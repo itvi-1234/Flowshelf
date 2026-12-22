@@ -8,6 +8,8 @@ import type { PageComponent } from './pages/load.ts';
 import type { Rendered } from './html.ts';
 import { THEME_HEAD_SCRIPT } from './lib/theme.ts';
 import { url } from './lib/url.ts';
+import { seoHead, sitemapXml } from './lib/seo.ts';
+import { SITE_URL } from './lib/site.ts';
 
 export { routes, routePath } from './routes.ts';
 
@@ -43,6 +45,12 @@ export function render(path: string): Rendered {
     `<title>${escapeHtml(route.title)}</title>`,
     `<meta name="description" content="${escapeHtml(route.description)}">`,
     `<link rel="icon" href="${escapeHtml(url('assets/favicon.svg'))}" type="image/svg+xml">`,
+    ...seoHead(route, SITE_URL),
   ].join('\n');
   return { html, head, routeId: route.id };
+}
+
+// The sitemap of all pages, or '' when the build has no SITE_URL.
+export function sitemap(): string {
+  return SITE_URL ? sitemapXml(routes, SITE_URL) : '';
 }

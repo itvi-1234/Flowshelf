@@ -109,7 +109,7 @@ npm run preview                        # serves app/dist (use the same BASE_PATH
 
 ```
 guides/<registry>/     the files people copy: workflows, scripts. The site shows these same files
-assets/                favicon and logos
+assets/                favicon, logos and the picture for link previews (og.png)
 docs/                  the banner and the pictures in this file
 app/
   src/routes.ts        the list of pages
@@ -129,8 +129,8 @@ app/
 ```
 
 The old site is still here, but it is not deployed: `index.html`, `builder.html`,
-`guides/*.html`, `tools/`, `tests/`, and everything in `assets/` other than the favicon and the
-logos. The new site does not use these files.
+`guides/*.html`, `tools/`, `tests/`, and everything in `assets/` other than the favicon, the
+logos and og.png. The new site does not use these files.
 
 ## Add a guide
 
