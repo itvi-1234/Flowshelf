@@ -39,15 +39,15 @@
 
 **Workflow builder:** add blocks, change their settings, then press Play.
 
-![Blocks added one by one to make an npm publish workflow, its settings opened, then Play shows the run step by step](docs/demos/builder.gif)
+![Blocks added one by one to make an npm publish workflow, its settings opened, then Play shows the run step by step](docs/demos/builder.webp)
 
 **Check a workflow:** see the risky parts of a file and fix them.
 
-![An example workflow is checked, problems are fixed one by one and all at once, then the file opens as blocks](docs/demos/check.gif)
+![An example workflow is checked, problems are fixed one by one and all at once, then the file opens as blocks](docs/demos/check.webp)
 
 **Explain an error:** paste a failed log and see how to fix it.
 
-![An npm log and a PyPI log are explained, then the list of known errors opens](docs/demos/errors.gif)
+![An npm log and a PyPI log are explained, then the list of known errors opens](docs/demos/errors.webp)
 
 ## How it is made
 
